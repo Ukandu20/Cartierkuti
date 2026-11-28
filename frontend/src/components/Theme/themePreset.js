@@ -4,8 +4,8 @@ import {
   badgeRecipe, buttonRecipe, checkmarkRecipe, headingRecipe, iconRecipe, inputRecipe,
   linkRecipe, separatorRecipe, skeletonRecipe, spinnerRecipe, textareaRecipe,
   cardSlotRecipe, dialogSlotRecipe, drawerSlotRecipe, fieldSlotRecipe, fieldsetSlotRecipe,
-  fileUploadSlotRecipe, menuSlotRecipe, nativeSelectSlotRecipe, selectSlotRecipe,
-  switchSlotRecipe, tableSlotRecipe, tabsSlotRecipe, toastSlotRecipe, tooltipSlotRecipe,
+  fileUploadSlotRecipe, menuSlotRecipe, nativeSelectSlotRecipe, ratingGroupSlotRecipe, selectSlotRecipe,
+  statSlotRecipe, statusSlotRecipe, switchSlotRecipe, tableSlotRecipe, tabsSlotRecipe, tagsInputSlotRecipe, toastSlotRecipe, tooltipSlotRecipe,
 } from '@chakra-ui/react/theme'
 
 // Keep the stock tokens and the recipes actually used by public and admin pages.
@@ -26,8 +26,8 @@ export const themePreset = {
     slotRecipes: {
       card: cardSlotRecipe, dialog: dialogSlotRecipe, drawer: drawerSlotRecipe,
       field: fieldSlotRecipe, fieldset: fieldsetSlotRecipe, fileUpload: fileUploadSlotRecipe,
-      menu: menuSlotRecipe, nativeSelect: nativeSelectSlotRecipe, select: selectSlotRecipe,
-      switch: switchSlotRecipe, table: tableSlotRecipe, tabs: tabsSlotRecipe,
+      menu: menuSlotRecipe, nativeSelect: nativeSelectSlotRecipe, ratingGroup: ratingGroupSlotRecipe, select: selectSlotRecipe,
+      stat: statSlotRecipe, status: statusSlotRecipe, switch: switchSlotRecipe, table: tableSlotRecipe, tabs: tabsSlotRecipe, tagsInput: tagsInputSlotRecipe,
       toast: toastSlotRecipe, tooltip: tooltipSlotRecipe,
     },
   },

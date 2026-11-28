@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useState } from 'react'
-import { Badge, Box, CloseButton, Flex, Input, Text } from '@chakra-ui/react'
+import { Box, TagsInput, Text } from '@chakra-ui/react'
 
 const parseItems = (value, commitOnComma) => String(value || '')
   .split(commitOnComma ? /[,\n]/ : /\n/)
@@ -15,76 +15,70 @@ export default function TagInput({ value, onChange, name, placeholder, ariaLabel
     if (!value) setDraft('')
   }, [value])
 
-  const commit = (candidate = draft) => {
-    const additions = parseItems(candidate, commitOnComma)
-    if (!additions.length) return
-    const canonicalAdditions = additions.map((addition) => (
-      suggestions.find((suggestion) => suggestion.toLowerCase() === addition.toLowerCase()) || addition
-    ))
-    const next = [...items]
-    canonicalAdditions.forEach((addition) => {
-      if (!next.some((item) => item.toLowerCase() === addition.toLowerCase()) && (!maxItems || next.length < maxItems)) {
-        next.push(addition)
+  const updateItems = (nextValues) => {
+    const next = []
+    nextValues.flatMap((item) => parseItems(item, commitOnComma)).forEach((item) => {
+      const canonical = suggestions.find((suggestion) => suggestion.toLowerCase() === item.toLowerCase()) || item
+      if (!next.some((existing) => existing.toLowerCase() === canonical.toLowerCase()) && (!maxItems || next.length < maxItems)) {
+        next.push(canonical)
       }
     })
     onChange(next.join(delimiter))
-    setDraft('')
-  }
-
-  const remove = (item) => {
-    onChange(items.filter((candidate) => candidate !== item).join(delimiter))
+    if (nextValues.length > items.length) setDraft('')
   }
 
   return (
-    <Box>
-      <Flex
-        minH="44px"
-        gap={2}
-        wrap="wrap"
-        align="center"
-        bg="bg.surface"
-        border="1px solid"
-        borderColor="border.subtle"
-        borderRadius="md"
-        px={3}
-        py={2}
-        _focusWithin={{ borderColor: 'brand.focusRing', boxShadow: '0 0 0 1px var(--chakra-colors-brand-focus-ring)' }}
+    <Box w="full">
+      <TagsInput.Root
+        colorPalette="brand"
+        value={items}
+        onValueChange={({ value: next }) => updateItems(next)}
+        delimiter={commitOnComma ? ',' : '\n'}
+        blurBehavior="clear"
+        editable={false}
       >
-        {items.map((item) => (
-          <Badge key={item} variant="subtle" colorPalette="brand" display="inline-flex" alignItems="center" gap={1} pl={3} pr={1} py={1}>
-            {item}
-            <CloseButton size="2xs" aria-label={`Remove ${item}`} onClick={() => remove(item)} />
-          </Badge>
-        ))}
-        <Input
-          name={name}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' || (commitOnComma && event.key === ',')) {
-              event.preventDefault()
-              commit()
-            }
-            if (event.key === 'Backspace' && !draft && items.length) remove(items.at(-1))
-          }}
-          onBlur={() => commit()}
-          placeholder={items.length ? 'Add another…' : placeholder}
-          aria-label={ariaLabel || placeholder}
-          list={suggestions.length ? suggestionsId : undefined}
-          flex="1 1 150px"
-          minW="120px"
-          h="28px"
-          p={0}
-          border="0"
-          bg="transparent"
-          _focusVisible={{ outline: 'none', boxShadow: 'none' }}
-        />
-        {suggestions.length ? (
-          <datalist id={suggestionsId}>
-            {suggestions.map((suggestion) => <option key={suggestion} value={suggestion} />)}
-          </datalist>
-        ) : null}
-      </Flex>
+        <TagsInput.Control minH="44px" gap={2} bg="bg.surface" borderColor="border.subtle" borderRadius="md" px={3} py={2} _focusWithin={{ borderColor: 'brand.focusRing', boxShadow: '0 0 0 1px var(--chakra-colors-brand-focus-ring)' }}>
+          {items.map((item, index) => (
+            <TagsInput.Item key={item} index={index} value={item}>
+              <TagsInput.ItemPreview borderRadius="full">
+                <TagsInput.ItemText>{item}</TagsInput.ItemText>
+                <TagsInput.ItemDeleteTrigger aria-label={`Remove ${item}`} />
+              </TagsInput.ItemPreview>
+            </TagsInput.Item>
+          ))}
+          <TagsInput.Input
+            name={name}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onBlur={() => {
+              if (draft.trim()) updateItems([...items, draft])
+              setDraft('')
+            }}
+            onKeyDownCapture={(event) => {
+              if (event.key === 'Backspace' && !draft && items.length) {
+                event.preventDefault()
+                event.stopPropagation()
+                updateItems(items.slice(0, -1))
+              } else if (event.key === 'Enter' || (commitOnComma && event.key === ',')) {
+                event.preventDefault()
+                event.stopPropagation()
+                updateItems([...items, draft])
+                setDraft('')
+              }
+            }}
+            placeholder={items.length ? 'Add another?' : placeholder}
+            aria-label={ariaLabel || placeholder}
+            list={suggestions.length ? suggestionsId : undefined}
+            flex="1 1 150px"
+            minW="120px"
+          />
+        </TagsInput.Control>
+      </TagsInput.Root>
+      {suggestions.length ? (
+        <datalist id={suggestionsId}>
+          {suggestions.map((suggestion) => <option key={suggestion} value={suggestion} />)}
+        </datalist>
+      ) : null}
       {!items.length && !draft ? <Text mt={1.5} fontSize="xs" color="fg.muted">{emptyText}</Text> : null}
     </Box>
   )

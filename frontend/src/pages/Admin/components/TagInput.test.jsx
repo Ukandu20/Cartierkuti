@@ -48,6 +48,18 @@ describe('TagInput', () => {
     expect(screen.queryByText('Tableau')).not.toBeInTheDocument()
   })
 
+  it('commits on blur and removes the last tag with Backspace', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<ControlledTagInput />)
+    const input = screen.getByLabelText('Add a tool')
+    await user.type(input, 'python')
+    await user.tab()
+    expect(screen.getByText('Python')).toBeInTheDocument()
+    await user.click(input)
+    await user.keyboard('{Backspace}')
+    expect(screen.queryByText('Python')).not.toBeInTheDocument()
+  })
+
   it('keeps newline-delimited skill values as separate tags when adding comma-separated items', async () => {
     const user = userEvent.setup()
     renderWithProviders(<ControlledSkillInput />)
