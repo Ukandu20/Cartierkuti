@@ -28,7 +28,6 @@ import { EmptyState, ErrorState } from '@/components/ui/StateFeedback'
 import { SectionLabel } from '@/components/ui/DesignSystem'
 import { absoluteUrl } from '@/utils/siteConfig'
 import { useWorkingPrinciples } from '@/hooks/useWorkingPrinciples'
-import { useProjectFavorites } from '@/hooks/useProjectFavorites'
 
 import ProjectList from './ProjectList'
 import ProjectCard from './ProjectCard'
@@ -42,14 +41,13 @@ export default function Portfolio() {
         items: [
           { label: 'Newest first', value: 'date' },
           { label: 'Title A–Z', value: 'title' },
-          { label: 'Most viewed', value: 'views' },
+          { label: 'Highest rated', value: 'rating' },
         ],
       }),
     []
   )
 
   const { data, query, search, setSearch, loading, error, retry, onReviewSaved, setCategory, setSort, setPage } = useProjectBrowser()
-  const { favorites, toggleFavorite } = useProjectFavorites()
   const principles = useWorkingPrinciples()
   const page = query.page
   const sort = query.sort
@@ -123,8 +121,6 @@ export default function Portfolio() {
             </Stack>
             {loading && !data ? <Skeleton minH={{ base: '760px', lg: '480px' }} borderRadius="lg" aria-label="Loading featured project" /> : <ProjectCard
               project={featuredProject}
-              favorites={favorites}
-              handleFavorite={toggleFavorite}
               hitAndOpen={hitAndOpen}
               onReviewSaved={onReviewSaved}
               featured
@@ -243,7 +239,7 @@ export default function Portfolio() {
 
             <Tabs.Content value={currentCategory.value}>
               {loading ? (
-                <SimpleGrid columns={{ base: 1, md: 2, xl: 3 }} gap={{ base: 6, md: 8 }} role="status" aria-label="Loading projects">
+                <SimpleGrid columns={{ base: 1, md: 2, xl: 3 }} gap={{ base: 6, md: 8 }} maxW={{ base: '320px', md: '672px', xl: '1024px' }} mx="auto" role="status" aria-label="Loading projects">
                   {Array.from({ length: 6 }).map((_, index) => (
                     <Stack key={index} bg={'bg.surface'} border="1px solid" borderColor={'border.subtle'} borderRadius="lg" overflow="hidden" minH="480px" gap={0}>
                       <Skeleton aspectRatio="16 / 10" />
@@ -260,8 +256,6 @@ export default function Portfolio() {
               ) : (
                 <ProjectList
                   searchedProjects={projects}
-                  favorites={favorites}
-                  handleFavorite={toggleFavorite}
                   hitAndOpen={hitAndOpen}
                   onReviewSaved={onReviewSaved}
                 />

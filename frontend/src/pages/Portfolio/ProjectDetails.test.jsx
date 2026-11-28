@@ -38,14 +38,13 @@ describe('ProjectDetails reviews', () => {
       <ProjectDetails
         project={{ _id: '507f1f77bcf86cd799439011', title: 'Project', tags: [] }}
         openLink={vi.fn()}
-        handleFavorite={vi.fn()}
-        isFavorite={false}
         onReviewSaved={saved}
       />,
     )
 
-    await waitFor(() => expect(apiGet).toHaveBeenCalled())
-    fireEvent.click(screen.getByRole('button', { name: '5 star' }))
+    await screen.findByText(/No reviews yet/)
+    fireEvent.click(screen.getByRole('radio', { name: /5 star/i }))
+    await waitFor(() => expect(screen.getByRole('radio', { name: /5 star/i })).toHaveAttribute('aria-checked', 'true'))
     fireEvent.change(screen.getByPlaceholderText(/what did you think/i), {
       target: { value: '  Excellent project  ' },
     })
@@ -62,7 +61,7 @@ describe('ProjectDetails reviews', () => {
     expect(screen.getByText('Showing 1 of 1 reviews')).toBeInTheDocument()
   })
 
-  const details = (id = 'project-1') => <ProjectDetails project={{ _id: id, title: 'Project', tags: [] }} openLink={vi.fn()} handleFavorite={vi.fn()} isFavorite={false} />
+  const details = (id = 'project-1') => <ProjectDetails project={{ _id: id, title: 'Project', tags: [] }} openLink={vi.fn()} />
   const review = id => ({ _id: String(id), stars: 4, comment: `Feedback ${id}` })
 
   it('loads older pages without replacing the existing reviews', async () => {

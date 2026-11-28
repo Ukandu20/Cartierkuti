@@ -95,9 +95,9 @@ describe('Home', () => {
     expect(await screen.findByRole('heading', { name: 'Match Performance Model' })).toBeInTheDocument()
     const carousel = screen.getByRole('region', { name: 'Selected projects' })
     expect(within(carousel).getByRole('article')).toBeInTheDocument()
-    expect(within(carousel).getByRole('button', { name: /view case study/i })).toBeInTheDocument()
-    expect(within(carousel).getByRole('button', { name: /live project/i })).toBeInTheDocument()
-    expect(within(carousel).getByRole('button', { name: /source/i })).toBeInTheDocument()
+    expect(within(carousel).getByRole('button', { name: /view project/i })).toBeInTheDocument()
+    expect(within(carousel).queryByRole('button', { name: /live project/i })).not.toBeInTheDocument()
+    expect(within(carousel).queryByRole('button', { name: /source/i })).not.toBeInTheDocument()
   })
 
   it('lets visitors choose projects without automatic rotation', async () => {

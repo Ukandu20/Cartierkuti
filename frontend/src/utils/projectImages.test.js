@@ -10,6 +10,12 @@ describe('project images', () => {
     expect(image.decoding).toBe('async')
   })
 
+  it('requests a small image for Cloudinary thumbnails', () => {
+    const image = projectImageProps('https://res.cloudinary.com/demo/image/upload/v123/project.png', { thumbnail: true })
+    expect(image.src).toContain('c_limit,w_96/')
+    expect(image.srcSet).toBeUndefined()
+  })
+
   it('preserves other hosts and local images and provides a real fallback asset', () => {
     expect(projectImageProps('https://example.com/photo.png').src).toBe('https://example.com/photo.png')
     expect(projectImageProps('/photo.png').srcSet).toBeUndefined()

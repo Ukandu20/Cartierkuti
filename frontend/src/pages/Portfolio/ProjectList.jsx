@@ -4,19 +4,15 @@ import ProjectCard from './ProjectCard'
 
 export default function ProjectList({
   searchedProjects,
-  favorites,
-  handleFavorite,
   hitAndOpen,
   onReviewSaved,
 }) {
   return (
-    <SimpleGrid columns={{ base: 1, md: 2, xl: 3 }} gap={{ base: 6, md: 8 }} alignItems="stretch">
+    <SimpleGrid columns={{ base: 1, md: 2, xl: 3 }} gap={{ base: 6, md: 8 }} alignItems="stretch" maxW={{ base: '320px', md: '672px', xl: '1024px' }} mx="auto">
       {searchedProjects.map((project) => (
         <ProjectCard
           key={project.id}
           project={project}
-          favorites={favorites}
-          handleFavorite={handleFavorite}
           hitAndOpen={hitAndOpen}
           onReviewSaved={onReviewSaved}
         />

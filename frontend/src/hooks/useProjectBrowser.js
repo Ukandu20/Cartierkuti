@@ -41,11 +41,14 @@ export function useProjectBrowser() {
   }, [load])
 
   const changeFilter = (key, value) => setQuery(current => ({ ...current, [key]: value, search: search.trim(), page: 1 }))
-  const onReviewSaved = (id, summary) => setData(current => current && ({
+  const onReviewSaved = (id, summary) => {
+    if (query.sort === 'rating') { load(true); return }
+    setData(current => current && ({
     ...current,
     projects: current.projects.map(project => project.id === id ? { ...project, ...summary } : project),
     featuredProject: current.featuredProject?.id === id ? { ...current.featuredProject, ...summary } : current.featuredProject,
-  }))
+    }))
+  }
 
   return {
     data, query, search, setSearch, loading, error, retry: () => load(true), onReviewSaved,

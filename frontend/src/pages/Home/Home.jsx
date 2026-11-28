@@ -27,7 +27,6 @@ import { getSelectedPublicProjects } from '@/services/projectService'
 import { ErrorState } from '@/components/ui/StateFeedback'
 import { absoluteUrl, siteTitle } from '@/utils/siteConfig'
 import PortfolioProjectCard from '@/pages/Portfolio/ProjectCard'
-import { useProjectFavorites } from '@/hooks/useProjectFavorites'
 import { getPublicResume } from '@/services/resumeService'
 import { useWorkingPrinciples } from '@/hooks/useWorkingPrinciples'
 import { normalizeHomeContent } from '@/utils/homeContent'
@@ -137,7 +136,6 @@ const Hero = ({ content }) => {
 
 const SelectedWorkCarousel = ({ projects, onReviewSaved }) => {
   const [activeIndex, setActiveIndex] = useState(0)
-  const { favorites, toggleFavorite } = useProjectFavorites()
 
   useEffect(() => {
     setActiveIndex((current) => Math.min(current, Math.max(projects.length - 1, 0)))
@@ -185,8 +183,6 @@ const SelectedWorkCarousel = ({ projects, onReviewSaved }) => {
             >
               <PortfolioProjectCard
                 project={project}
-                favorites={favorites}
-                handleFavorite={toggleFavorite}
                 hitAndOpen={hitAndOpen}
                 onReviewSaved={onReviewSaved}
                 featured

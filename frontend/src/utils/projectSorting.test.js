@@ -7,6 +7,11 @@ const projects = [
 ]
 
 describe('sortProjects', () => {
+  it('sorts ratings before review count and puts unrated projects last', () => {
+    const rated = [{ title: 'Unrated' }, { title: 'Four', avgStars: 4, reviewCount: 9 }, { title: 'Five', avgStars: 5, reviewCount: 1 }, { title: 'Five more', avgStars: 5, reviewCount: 2 }]
+    expect(sortProjects(rated, 'rating').map(item => item.title)).toEqual(['Five more', 'Five', 'Four', 'Unrated'])
+  })
+
   it.each([
     ['date', ['Alpha', 'Zulu']],
     ['views', ['Alpha', 'Zulu']],

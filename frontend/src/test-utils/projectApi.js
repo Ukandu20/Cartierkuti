@@ -5,7 +5,7 @@ import { sortProjects } from '../utils/projectSorting'
 // Fixtures for public-list consumers; database behavior is covered by API tests.
 export function publicProjectFixture(projects, path, categories) {
   const url = new URL(path, 'http://fixture.test')
-  const visibleProjects = projects.filter(project => project.visible !== false)
+  const visibleProjects = projects.filter(project => project.visible !== false && String(project.status || '').trim().toLowerCase() === 'completed')
   const all = normalizeProjects(visibleProjects).map(({ reviews, ...project }) => project)
   const selected = [...all].sort((a, b) => Number(b.featured) - Number(a.featured) || (b.views || 0) - (a.views || 0))
   if (url.pathname.endsWith('/selected')) return selected.slice(0, Number(url.searchParams.get('limit') || 3))

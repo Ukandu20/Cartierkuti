@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  AspectRatio,
   Badge,
   Box,
   Button,
@@ -8,9 +7,7 @@ import {
   Flex,
   Heading,
   HStack,
-  Icon,
-  IconButton,
-  Image,
+  RatingGroup,
   Separator,
   SimpleGrid,
   Spinner,
@@ -21,14 +18,10 @@ import {
 import {
   FaExternalLinkAlt,
   FaGithub,
-  FaHeart,
-  FaHeartBroken,
-  FaRegStar,
-  FaStar,
 } from 'react-icons/fa'
 import { toaster } from '../../components/ui/toaster'
 import apiClient from '@/utils/axiosConfig'
-import { projectImageProps } from '@/utils/projectImages'
+import ProjectImage from '@/components/ui/ProjectImage'
 import { useProjectReviews } from '@/hooks/useProjectReviews'
 
 const formatDate = (value) => {
@@ -63,7 +56,7 @@ const ClassificationBadges = ({ label, items }) => (
   </Box>
 )
 
-export default function ProjectDetails({ project, openLink, handleFavorite, isFavorite, onReviewSaved }) {
+export default function ProjectDetails({ project, openLink, onReviewSaved }) {
   const [tempStars, setTempStars] = useState(0)
   const [comment, setComment] = useState('')
   const [submittingReview, setSubmittingReview] = useState(false)
@@ -105,14 +98,17 @@ export default function ProjectDetails({ project, openLink, handleFavorite, isFa
 
   return (
     <Stack gap={0}>
-      <AspectRatio ratio={16 / 10} bg={'bg.raised'}>
-        <Image
-          {...projectImageProps(project.imageUrl, { detail: true })}
+      <Box bg="bg.raised" h={{ base: '240px', md: 'min(50vh, 420px)' }}>
+        <ProjectImage
+          imageUrl={project.imageUrl}
+          detail
           alt={`${project.title} project overview`}
+          w="full"
+          h="full"
           objectFit="contain"
           loading="lazy"
         />
-      </AspectRatio>
+      </Box>
 
       <Box px={{ base: 5, md: 8 }} py={{ base: 7, md: 10 }}>
         <Stack gap={10}>
@@ -142,15 +138,6 @@ export default function ProjectDetails({ project, openLink, handleFavorite, isFa
                     <FaGithub /> Source code
                   </Button>
                 ) : null}
-                <Button
-                  variant="ghost"
-                  colorPalette="red"
-                  aria-pressed={isFavorite}
-                  onClick={() => handleFavorite(projectId)}
-                >
-                  <Icon as={isFavorite ? FaHeartBroken : FaHeart} aria-hidden="true" />
-                  {isFavorite ? 'Remove favourite' : 'Save project'}
-                </Button>
               </ButtonGroup>
 
               <Separator borderColor={'border.subtle'} />
@@ -177,9 +164,6 @@ export default function ProjectDetails({ project, openLink, handleFavorite, isFa
               <DetailRow label="Discipline">{project.category || 'Not specified'}</DetailRow>
               <DetailRow label="Status">{project.status || 'Not specified'}</DetailRow>
               <DetailRow label="Updated">{formatDate(project.lastUpdatedDate || project.createdDate)}</DetailRow>
-              <DetailRow label="Engagement">
-                {project.views ? `${project.views} view${project.views === 1 ? '' : 's'}` : 'New project'}
-              </DetailRow>
             </Box>
           </SimpleGrid>
 
@@ -202,11 +186,9 @@ export default function ProjectDetails({ project, openLink, handleFavorite, isFa
                     {reviews.map((review, index) => (
                       <Box key={review._id ?? `${review.date}-${index}`} pb={5} borderBottom="1px solid" borderColor={'border.subtle'}>
                         <HStack gap={2} mb={2}>
-                          <HStack gap={0.5} aria-label={`${review.stars} out of 5 stars`}>
-                            {Array.from({ length: 5 }).map((_, starIndex) => (
-                              <Icon key={starIndex} as={FaStar} boxSize={3.5} color={starIndex < review.stars ? 'yellow.500' : 'border.subtle'} aria-hidden="true" />
-                            ))}
-                          </HStack>
+                          <RatingGroup.Root count={5} value={review.stars} readOnly size="sm" aria-label={`${review.stars} out of 5 stars`} colorPalette="yellow">
+                            <RatingGroup.Control aria-label={`${review.stars} out of 5 stars`}><RatingGroup.Items /></RatingGroup.Control>
+                          </RatingGroup.Root>
                           <Text fontFamily={'mono'} fontSize="xs" color={'fg.muted'}>
                             {review.date ? new Date(review.date).toLocaleDateString() : ''}
                           </Text>
@@ -229,21 +211,10 @@ export default function ProjectDetails({ project, openLink, handleFavorite, isFa
                   Leave a review
                 </Heading>
                 <Text color={'fg.muted'} mb={4}>Share a rating and a concise note about the work.</Text>
-                <HStack gap={1} mb={3} role="group" aria-label="Choose a project rating">
-                  {Array.from({ length: 5 }).map((_, index) => (
-                    <IconButton
-                      key={index}
-                      aria-label={`${index + 1} star`}
-                      aria-pressed={tempStars === index + 1}
-                      disabled={submittingReview}
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setTempStars(index + 1)}
-                    >
-                      <Icon as={index < tempStars ? FaStar : FaRegStar} color={index < tempStars ? 'yellow.500' : 'fg.muted'} />
-                    </IconButton>
-                  ))}
-                </HStack>
+                <RatingGroup.Root count={5} value={tempStars} onValueChange={({ value }) => setTempStars(value)} disabled={submittingReview} aria-label="Choose a project rating" colorPalette="yellow" mb={3}>
+                  <RatingGroup.HiddenInput />
+                  <RatingGroup.Control aria-label="Choose a project rating"><RatingGroup.Items /></RatingGroup.Control>
+                </RatingGroup.Root>
                 <Textarea
                   value={comment}
                   onChange={(event) => setComment(event.target.value)}

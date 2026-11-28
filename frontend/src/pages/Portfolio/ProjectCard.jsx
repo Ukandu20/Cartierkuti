@@ -2,11 +2,9 @@
 
 import React from 'react'
 import {
-  AspectRatio,
   Badge,
   Box,
   Button,
-  ButtonGroup,
   Card,
   CloseButton,
   Dialog,
@@ -14,8 +12,6 @@ import {
   Heading,
   HStack,
   Icon,
-  IconButton,
-  Image,
   Portal,
   SimpleGrid,
   Stack,
@@ -23,15 +19,11 @@ import {
 } from '@chakra-ui/react'
 import {
   FaArrowRight,
-  FaExternalLinkAlt,
-  FaGithub,
-  FaHeart,
-  FaRegHeart,
   FaStar,
 } from 'react-icons/fa'
 import { interactiveSurfaceStyles } from '@/components/ui/DesignSystem'
 import ProjectDetails from './ProjectDetails'
-import { projectImageProps } from '@/utils/projectImages'
+import ProjectImage from '@/components/ui/ProjectImage'
 import { getProjectRating } from '@/utils/projectRatings'
 
 const formatProjectDate = (value) => {
@@ -44,15 +36,13 @@ const formatProjectDate = (value) => {
 
 export default function ProjectCard({
   project,
-  favorites,
-  handleFavorite,
   hitAndOpen,
   onReviewSaved,
   featured = false,
 }) {
-  const isFavorite = favorites.includes(project.id)
-  const technologies = (project.tools?.length ? project.tools : project.languages || []).slice(0, 4)
-  const liveUrl = project.liveDemoLink || project.externalLink
+  const allTechnologies = project.tools?.length ? project.tools : project.languages || []
+  const technologies = allTechnologies.slice(0, 4)
+  const remainingTechnologies = allTechnologies.length - technologies.length
   const projectDate = formatProjectDate(project.lastUpdatedDate || project.createdDate)
   const { avgStars, reviewCount } = getProjectRating(project)
   const hasReviews = reviewCount > 0
@@ -61,53 +51,43 @@ export default function ProjectCard({
     <Dialog.Root size="xl" placement="center" motionPreset="slide-in-bottom">
       <Card.Root
         as="article"
+        w="full"
+        maxW={featured ? '900px' : '320px'}
+        mx="auto"
         h="full"
         color={'fg.default'}
         {...interactiveSurfaceStyles}
         overflow="hidden"
       >
         <SimpleGrid columns={{ base: 1, lg: featured ? 2 : 1 }} h="full">
-          <Box position="relative" bg={'bg.raised'}>
-            <AspectRatio ratio={16 / 10} h="full">
-              <Image
-                {...projectImageProps(project.imageUrl, { featured })}
-                alt={`${project.title} project preview`}
-                objectFit="contain"
-                loading="lazy"
-              />
-            </AspectRatio>
-            <Flex position="absolute" top={4} left={4} right={4} justify="space-between" align="start" gap={3}>
-              {project.featured ? (
-                <Badge bg={'accent.default'} color="brand.contrast" px={3} py={1} borderRadius="full">
-                  Featured
-                </Badge>
-              ) : <Box />}
-              <IconButton
-                aria-label={isFavorite ? 'Remove from favourites' : 'Add to favourites'}
-                size="sm"
-                borderRadius="full"
-                bg={'bg.surface'}
-                color={isFavorite ? 'red.500' : 'fg.muted'}
-                boxShadow="md"
-                _hover={{ color: 'red.500', bg: 'bg.surface' }}
-                onClick={() => handleFavorite(project.id)}
-              >
-                <Icon as={isFavorite ? FaHeart : FaRegHeart} aria-hidden="true" />
-              </IconButton>
-            </Flex>
+          <Box position="relative" bg={'bg.raised'} display="flex" alignItems="center" justifyContent="center" h={featured ? { base: '200px', md: '240px', lg: 'full' } : { base: '180px', md: '200px' }} minH={featured ? { lg: '240px' } : undefined}>
+            <ProjectImage
+              imageUrl={project.imageUrl}
+              featured={featured}
+              alt={`${project.title} project preview`}
+              w="full"
+              h="full"
+              maxH={featured ? { base: '200px', md: '240px', lg: '280px' } : { base: '180px', md: '200px' }}
+              objectFit="contain"
+              loading="lazy"
+            />
+            {project.featured ? (
+              <Badge position="absolute" top={4} left={4} bg="accent.default" color="brand.contrast" px={3} py={1} borderRadius="full">
+                Featured
+              </Badge>
+            ) : null}
           </Box>
 
-          <Stack p={{ base: 5, md: featured ? 8 : 6 }} gap={5} justify="space-between" minW="0">
-            <Stack gap={4}>
-              <Flex align="center" justify="space-between" gap={4} wrap="wrap">
+          <Stack p={{ base: 4, md: featured ? 6 : 5 }} gap={4} justify="space-between" minW="0">
+            <Stack gap={3}>
+              <Stack gap={2} align="start">
                 <Text fontFamily={'mono'} fontSize="xs" color={'accent.default'} textTransform="uppercase" letterSpacing="0.14em">
                   {project.category || 'Project'}
                 </Text>
                 <HStack gap={2}>
-                  {project.status ? <Badge variant="subtle" colorPalette="gray">{project.status}</Badge> : null}
                   {projectDate ? <Text fontFamily={'mono'} fontSize="xs" color={'fg.muted'}>{projectDate}</Text> : null}
                 </HStack>
-              </Flex>
+              </Stack>
 
               <Heading
                 as="h3"
@@ -131,40 +111,24 @@ export default function ProjectCard({
                       {technology}
                     </Badge>
                   ))}
+                  {remainingTechnologies > 0 ? <Badge variant="subtle" colorPalette="gray" borderRadius="full" px={3} py={1} aria-label={`${remainingTechnologies} more technologies`}>+{remainingTechnologies}</Badge> : null}
                 </Flex>
               ) : null}
 
-              {hasReviews || project.views ? (
-                <HStack gap={4} color={'fg.muted'} fontSize="sm">
-                  {hasReviews ? (
-                    <HStack gap={1} aria-label={`${avgStars.toFixed(1)} average rating`}>
-                      <Icon as={FaStar} color="yellow.500" aria-hidden="true" />
-                      <Text>{avgStars.toFixed(1)} · {reviewCount} review{reviewCount === 1 ? '' : 's'}</Text>
-                    </HStack>
-                  ) : null}
-                  {project.views ? <Text>{project.views} views</Text> : null}
-                </HStack>
-              ) : null}
             </Stack>
 
             <Flex pt={2} borderTop="1px solid" borderColor={'border.subtle'} justify="space-between" align="center" gap={3} wrap="wrap">
+              {hasReviews ? (
+                <HStack gap={1} align="center" color="fg.muted" fontSize="sm" aria-label={`${avgStars.toFixed(1)} average rating`}>
+                  <Icon as={FaStar} color="yellow.500" boxSize="3.5" flexShrink={0} display="block" aria-hidden="true" />
+                  <Text lineHeight="1">{avgStars.toFixed(1)} {'\u00b7'} {reviewCount} review{reviewCount === 1 ? '' : 's'}</Text>
+                </HStack>
+              ) : null}
               <Dialog.Trigger asChild>
                 <Button colorPalette="brand" size="sm">
-                  View case study <FaArrowRight />
+                  View project <FaArrowRight />
                 </Button>
               </Dialog.Trigger>
-              <ButtonGroup size="sm" variant="ghost" gap={1}>
-                {liveUrl ? (
-                  <Button onClick={(event) => hitAndOpen(project.id, liveUrl, event)}>
-                    Live project <FaExternalLinkAlt />
-                  </Button>
-                ) : null}
-                {project.githubLink ? (
-                  <Button onClick={(event) => hitAndOpen(project.id, project.githubLink, event)}>
-                    <FaGithub /> Source
-                  </Button>
-                ) : null}
-              </ButtonGroup>
             </Flex>
           </Stack>
         </SimpleGrid>
@@ -200,8 +164,6 @@ export default function ProjectCard({
               <ProjectDetails
                 project={project}
                 openLink={hitAndOpen}
-                handleFavorite={handleFavorite}
-                isFavorite={isFavorite}
                 onReviewSaved={summary => onReviewSaved?.(project.id, summary)}
               />
             </Dialog.Body>
