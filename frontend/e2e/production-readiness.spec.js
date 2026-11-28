@@ -12,7 +12,7 @@ const baseProjects = () => [
     categorySlug: 'machine-learning-forecasting',
     methods: ['Predictive Modeling', 'Model Evaluation'],
     tools: ['React', 'Python'],
-    status: 'In Progress',
+    status: 'Completed',
     tags: ['Decision Support', 'Operations'],
     metadata: '',
     externalLink: 'https://example.com/alpha',
@@ -138,7 +138,7 @@ const setupApi = async (page) => {
 
     if (path === '/api/projects' && method === 'GET') {
       state.projectReads += 1
-      return route.fulfill({ status: 200, json: state.projects.filter(project => project.visible !== false) })
+      return route.fulfill({ status: 200, json: state.projects.filter(project => project.visible !== false && String(project.status || '').trim().toLowerCase() === 'completed') })
     }
 
     if (path === '/api/categories' && method === 'GET') {
@@ -377,21 +377,16 @@ test('home page leads with data science and sports analytics work', async ({ pag
   await setupApi(page)
   await page.goto('/')
 
-  await expect(page.getByRole('heading', { name: /turning complex data into clear decisions/i })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /data science for clearer business and sports decisions/i })).toBeVisible()
   await expect(page.getByText(/data science & sports analytics/i)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Alpha Analytics' })).toBeVisible()
-  const carousel = page.getByRole('region', { name: 'Selected projects' })
+  const carousel = page.getByRole('region', { name: 'Selected projects', exact: true })
   const slides = carousel.locator('[aria-roledescription="slide"]')
   await expect(slides).toHaveCount(2)
   await expect(slides.nth(0)).toHaveAttribute('aria-hidden', 'false')
-  await expect(carousel.getByRole('button', { name: /view case study/i })).toBeVisible()
+  await expect(carousel.getByRole('button', { name: /view project/i })).toBeVisible()
 
-  await carousel.hover()
-  await page.waitForTimeout(5_200)
-  await expect(slides.nth(0)).toHaveAttribute('aria-hidden', 'false')
-
-  await page.getByRole('heading', { name: /turning complex data into clear decisions/i }).hover()
-  await page.waitForTimeout(5_200)
+  await carousel.getByRole('button', { name: 'Next selected project' }).click()
   await expect(slides.nth(1)).toHaveAttribute('aria-hidden', 'false')
   await expect(page.getByRole('link', { name: /view selected work/i })).toHaveAttribute('href', '/portfolio')
   await expect(page.getByRole('link', { name: /start a conversation/i })).toHaveAttribute('href', '/contact')
@@ -440,6 +435,32 @@ test('public navigation caches its bounded project requests', async ({ page }) =
   await page.getByRole('link', { name: 'Home', exact: true }).first().click()
   await expect(page.getByRole('heading', { name: 'Alpha Analytics' })).toBeVisible()
   expect(api.projectReads).toBe(2)
+})
+
+test('project card images stay compact and uncropped', async ({ page }) => {
+  await setupApi(page)
+  await page.goto('/portfolio')
+  const featured = page.getByAltText('Alpha Analytics project preview').first()
+  const standard = page.getByAltText('Beta Portfolio project preview').first()
+  await expect(featured).toBeVisible()
+  await expect(standard).toBeVisible()
+  const standardCard = await standard.locator('xpath=ancestor::article').boundingBox()
+  const featuredCard = await featured.locator('xpath=ancestor::article').boundingBox()
+  expect(standardCard.width).toBeLessThanOrEqual(320)
+  expect(featuredCard.width).toBeLessThanOrEqual(900)
+  if (page.viewportSize().width >= 768) {
+    const archive = page.getByRole('region', { name: 'Explore the full body of work.' })
+    const cards = archive.locator('article')
+    const first = await cards.nth(0).boundingBox()
+    const second = await cards.nth(1).boundingBox()
+    expect(second.x - (first.x + first.width)).toBeLessThanOrEqual(33)
+  }
+  for (const [image, maxHeight] of [[featured, 280], [standard, 200]]) {
+    const dimensions = await image.evaluate((element) => ({ height: element.getBoundingClientRect().height, fit: getComputedStyle(element).objectFit }))
+    expect(dimensions.height).toBeGreaterThan(0)
+    expect(dimensions.height).toBeLessThanOrEqual(maxHeight)
+    expect(dimensions.fit).toBe('contain')
+  }
 })
 
 test('portfolio reserves its featured section while project data loads', async ({ page }) => {
@@ -677,11 +698,119 @@ test('edit project updates displayed data', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Actions for Alpha Analytics' }).click()
   await page.getByRole('menuitem', { name: 'Edit' }).click()
+  const toolsInput = page.getByLabel('Tools and technologies', { exact: true })
+  const tagControl = toolsInput.locator('..')
+  const tag = tagControl.locator('[data-part="item-preview"]').first()
+  await expect(tag).toBeVisible()
+  const { tagBox, removeBox } = await tag.evaluate((element) => {
+    const text = element.querySelector('[data-part="item-text"]').getBoundingClientRect()
+    const button = element.querySelector('button').getBoundingClientRect()
+    return { tagBox: { x: text.x, y: text.y, height: text.height }, removeBox: { x: button.x, y: button.y, height: button.height } }
+  })
+  const controlBox = await tagControl.boundingBox()
+  const fieldBox = await tagControl.locator('xpath=../../..').boundingBox()
+  expect(Math.abs((tagBox.y + tagBox.height / 2) - (removeBox.y + removeBox.height / 2))).toBeLessThan(3)
+  expect(removeBox.x).toBeGreaterThan(tagBox.x)
+  expect(controlBox.width / fieldBox.width).toBeGreaterThan(0.9)
   await page.getByLabel('Project Title').fill('Alpha Analytics Updated')
   await page.getByRole('button', { name: 'Save changes' }).click()
 
   await expect(page.getByText('Alpha Analytics Updated', { exact: true }).filter({ visible: true })).toBeVisible()
   expect(api.projectWrites.at(-1).title).toBe('Alpha Analytics Updated')
+})
+
+test('dashboard KPI cards filter projects and open analytics', async ({ page }) => {
+  const api = await setupApi(page)
+  api.projects[0].status = 'In Progress'
+  await login(page)
+  const overviewHeading = page.getByRole('heading', { name: 'Portfolio workspace', level: 1 })
+  await expect(overviewHeading).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Admin tools' })).toBeVisible()
+  const headingFonts = await Promise.all(['Portfolio workspace', 'Projects', 'Recent activity'].map((name) => page.getByRole('heading', { name, exact: true }).evaluate((element) => getComputedStyle(element).fontFamily)))
+  expect(new Set(headingFonts).size).toBe(1)
+  const total = page.getByRole('button', { name: /Total Projects/ })
+  const active = page.getByRole('button', { name: /Active Projects/ })
+  const featured = page.getByRole('button', { name: /Featured Projects/ })
+  const mostViewed = page.getByRole('button', { name: /Most Clicked/ })
+  const projects = page.getByRole('region', { name: 'Projects', exact: true })
+  const activity = page.getByRole('region', { name: 'Recent activity' })
+  const toolbarFields = await Promise.all(['Search projects', 'Filter by status', 'Filter by category', 'Filter by visibility'].map((label) => projects.getByLabel(label).boundingBox()))
+  expect(Math.max(...toolbarFields.map((box) => box.y)) - Math.min(...toolbarFields.map((box) => box.y))).toBeLessThan(2)
+  const projectBox = await projects.boundingBox()
+  const activityBox = await activity.boundingBox()
+  if (page.viewportSize().width >= 1280) {
+    expect(Math.abs(projectBox.y - activityBox.y)).toBeLessThan(2)
+    expect(projectBox.width / activityBox.width).toBeGreaterThan(1.95)
+    expect(projectBox.width / activityBox.width).toBeLessThan(2.05)
+  } else {
+    expect(activityBox.y).toBeGreaterThanOrEqual(projectBox.y + projectBox.height)
+  }
+
+  await expect(total).toHaveAttribute('aria-pressed', 'true')
+  const labelBox = await total.getByText('Total Projects', { exact: true }).boundingBox()
+  const valueBox = await total.getByText('2', { exact: true }).boundingBox()
+  const cardBox = await total.boundingBox()
+  expect(valueBox.y).toBeGreaterThanOrEqual(labelBox.y + labelBox.height)
+  expect(cardBox.height).toBeLessThan(120)
+  await expect(total.getByText('all projects', { exact: true })).toHaveCount(0)
+  await active.focus()
+  await page.keyboard.press('Enter')
+  await expect(active).toHaveAttribute('aria-pressed', 'true')
+  await expect(total).toHaveAttribute('aria-pressed', 'false')
+  await expect(projects.getByText('1 of 2 projects')).toBeVisible()
+  await featured.click()
+  await expect(featured).toHaveAttribute('aria-pressed', 'true')
+  await expect(active).toHaveAttribute('aria-pressed', 'false')
+  await expect(projects.getByText('1 of 2 projects')).toBeVisible()
+  await total.click()
+  await expect(projects.getByText('2 of 2 projects')).toBeVisible()
+  await mostViewed.click()
+  await expect(page.getByRole('dialog', { name: 'Alpha Analytics' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Back to analytics' })).toHaveCount(0)
+})
+
+test('analytics explains outbound clicks and links to project details with retry', async ({ page }) => {
+  const api = await setupApi(page)
+  api.projects[1].visible = false
+  api.projects[1].reviews = []
+  await login(page)
+  await expect(page.getByRole('region', { name: 'Recent activity' }).getByText('No activity yet.')).toBeVisible()
+  await page.getByRole('button', { name: 'Analytics', exact: true }).click()
+  const overview = page.getByRole('dialog', { name: 'Project analytics' })
+  await expect(overview.getByText('Outbound clicks', { exact: true })).toBeVisible()
+  await expect(overview.getByText('54', { exact: true })).toBeVisible()
+  await expect(overview.getByText('27', { exact: true })).toBeVisible()
+  await expect(overview.getByText('1 public, 1 hidden, 0 pending completion')).toBeVisible()
+  await expect(overview.getByText(/do not count case-study opens or unique visitors/)).toBeVisible()
+  api.activityFailures = 1
+  await overview.getByRole('button', { name: /Beta Portfolio/ }).click()
+  const details = page.getByRole('dialog', { name: 'Beta Portfolio' })
+  await expect(details.getByText('No reviews yet')).toBeVisible()
+  await expect(details.getByText('Hidden', { exact: true })).toBeVisible()
+  await expect(details.getByRole('alert')).toContainText('Project activity could not be loaded')
+  await details.getByRole('button', { name: 'Retry activity' }).click()
+  await expect(details.getByText('No recent activity for this project.')).toBeVisible()
+  await details.getByRole('button', { name: 'Back to analytics' }).click()
+  await expect(overview.getByText('54', { exact: true })).toBeVisible()
+  await overview.getByRole('button', { name: /Alpha Analytics/ }).click()
+  await expect(page.getByRole('dialog', { name: 'Alpha Analytics' })).toBeVisible()
+})
+
+test('only completed visible projects appear publicly while incomplete work remains in admin', async ({ page }) => {
+  const api = await setupApi(page)
+  api.projects[0].status = 'In Progress'
+  await page.goto('/portfolio')
+  await expect(page.getByRole('heading', { name: 'Beta Portfolio' }).first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Alpha Analytics' })).toHaveCount(0)
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Beta Portfolio' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Alpha Analytics' })).toHaveCount(0)
+  await login(page)
+  const projects = page.getByRole('region', { name: 'Projects', exact: true })
+  await expect(projects.getByText('Alpha Analytics').filter({ visible: true })).toBeVisible()
+  await expect(projects.getByText('Pending completion').filter({ visible: true })).toBeVisible()
+  await projects.getByLabel('Filter by visibility').selectOption('pending')
+  await expect(projects.getByText('1 of 2 projects')).toBeVisible()
 })
 
 test('admin hides and restores projects without deleting their saved content', async ({ page }) => {
@@ -691,9 +820,15 @@ test('admin hides and restores projects without deleting their saved content', a
   await login(page)
   const projects = page.getByRole('region', { name: 'Projects', exact: true })
   const actions = () => projects.getByRole('button', { name: 'Actions for Alpha Analytics', exact: true }).filter({ visible: true })
+  const statuses = projects.locator('.chakra-status__root').filter({ visible: true })
+  await expect(statuses.filter({ hasText: /^Completed$/ }).first()).toBeVisible()
+  await expect(statuses.filter({ hasText: /^Featured$/ })).toBeVisible()
+  await expect(statuses.filter({ hasText: /^Not featured$/ })).toBeVisible()
+  await expect(statuses.filter({ hasText: 'Public' }).first()).toBeVisible()
   await actions().click()
   await page.getByRole('menuitem', { name: 'Hide from website' }).click()
   await expect.poll(() => api.projects[0].visible).toBe(false)
+  await expect(statuses.filter({ hasText: 'Hidden' })).toBeVisible()
   expect(api.projects).toHaveLength(2)
   expect(api.projectWrites.at(-1)).toEqual({ visible: false })
   await projects.getByRole('combobox', { name: 'Filter by visibility' }).selectOption('hidden')
@@ -720,7 +855,7 @@ test('admin hides and restores projects without deleting their saved content', a
 
 test('admin activity filters apply once from a later page and recover from load failures', async ({ page }) => {
   const api = await setupApi(page)
-  api.activities = Array.from({ length: 16 }, (_, index) => ({ _id: `activity-${index}`, title: `Activity ${index + 1}`, type: index % 2 ? 'Updated' : 'Created', timestamp: '2026-01-15T12:00:00Z', detail: 'Project edited' }))
+  api.activities = Array.from({ length: 16 }, (_, index) => ({ _id: `activity-${index}`, title: `Activity ${index + 1}`, type: index % 2 ? 'Updated' : 'Created', timestamp: '2026-01-15T12:00:00Z', detail: 'Changed: category, description, methods, tools, status, tags and visibility' }))
   api.activityFailures = 1
   await login(page)
   const activity = page.getByRole('region', { name: 'Recent activity' })
@@ -728,6 +863,9 @@ test('admin activity filters apply once from a later page and recover from load 
   await expect(activity.getByText('No activity yet.')).toHaveCount(0)
   await activity.getByRole('button', { name: 'Retry activity' }).click()
   await expect(activity.getByText('Activity 1', { exact: true })).toBeVisible()
+  const activityTitle = await activity.getByText('Activity 1', { exact: true }).boundingBox()
+  const activityDetail = await activity.getByText('Fields submitted: category, description, methods, tools, status, tags and visibility').first().boundingBox()
+  expect(activityDetail.y).toBeGreaterThanOrEqual(activityTitle.y + activityTitle.height)
   await activity.getByRole('button', { name: 'Page 3', exact: true }).click()
   await expect(activity.getByText('Activity 11', { exact: true })).toBeVisible()
   const beforeEditing = api.activityRequests.length
@@ -753,7 +891,7 @@ test('project reviews retry failed loads, reveal older feedback, and update card
   api.reviewFailures = 1
   await page.goto('/portfolio')
   await expect(page.getByLabel('4.0 average rating').first()).toBeVisible()
-  await page.getByRole('button', { name: 'View case study' }).first().click()
+  await page.getByRole('button', { name: 'View project' }).first().click()
   const dialog = page.getByRole('dialog', { name: 'Alpha Analytics' })
   await expect(dialog.getByRole('alert')).toContainText('Reviews could not be loaded')
   await expect(dialog.getByText(/No reviews yet/)).toHaveCount(0)
@@ -763,7 +901,19 @@ test('project reviews retry failed loads, reveal older feedback, and update card
   await expect(dialog.getByText('Reader feedback 1', { exact: true })).toBeVisible()
   await expect(dialog.getByText('Showing 21 of 21 reviews')).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Load more reviews' })).toHaveCount(0)
-  await dialog.getByRole('button', { name: '5 star', exact: true }).click()
+  const existingRating = dialog.getByRole('radiogroup', { name: '4 out of 5 stars' }).first()
+  const rating = dialog.getByRole('radiogroup', { name: 'Choose a project rating' })
+  const stars = rating.getByRole('radio')
+  await expect(existingRating.locator('svg[data-fg]').first()).toBeVisible()
+  await expect(stars).toHaveCount(5)
+  const firstStar = await stars.nth(0).boundingBox()
+  const lastStar = await stars.nth(4).boundingBox()
+  expect(firstStar.width).toBeGreaterThan(10)
+  expect(firstStar.width).toBeLessThan(50)
+  expect(Math.abs(firstStar.y - lastStar.y)).toBeLessThan(2)
+  expect(lastStar.x).toBeGreaterThan(firstStar.x)
+  await stars.nth(4).click()
+  await expect(stars.nth(4)).toHaveAttribute('aria-checked', 'true')
   await dialog.getByLabel('Review comment').fill('A useful and clearly explained project.')
   await dialog.getByRole('button', { name: 'Submit review' }).click()
   await expect(dialog.getByText('Showing 22 of 22 reviews')).toBeVisible()
@@ -1144,7 +1294,8 @@ test('delete project removes it from the admin list', async ({ page }) => {
 })
 
 test('admin project search and status filters narrow the management view', async ({ page }) => {
-  await setupApi(page)
+  const api = await setupApi(page)
+  api.projects[0].status = 'In Progress'
   await login(page)
   const projectsSection = page.locator('[aria-labelledby="admin-projects-heading"]')
 
@@ -1169,20 +1320,46 @@ test('portfolio shows only populated categories and filters canonical aliases', 
   await expect(page.getByText('Beta Portfolio')).toHaveCount(0)
 })
 
+test('portfolio can sort projects by their review ratings', async ({ page }) => {
+  const api = await setupApi(page)
+  api.projects[0].reviews = [{ stars: 2 }]
+  api.projects[1].reviews = [{ stars: 5 }]
+  await page.goto('/portfolio')
+  await page.getByRole('combobox', { name: 'Sort projects' }).click()
+  await page.getByRole('option', { name: 'Highest rated' }).click()
+  const archive = page.getByRole('region', { name: 'Explore the full body of work.' })
+  await expect(archive.locator('article').first().getByRole('heading', { name: 'Beta Portfolio' })).toBeVisible()
+})
+
 test('portfolio cards open a structured case-study view', async ({ page }) => {
-  await setupApi(page)
+  const api = await setupApi(page)
+  api.projects[0].tools = ['React', 'Python', 'SQL', 'Node.js', 'Docker']
   await page.goto('/portfolio')
 
   const firstCard = page.getByRole('article').first()
   await expect(firstCard.getByText('Analytics dashboard for portfolio data.')).toBeVisible()
   await expect(firstCard.getByText('React')).toBeVisible()
-  await firstCard.getByRole('button', { name: /view case study/i }).click()
+  const rating = firstCard.getByLabel('5.0 average rating')
+  const starAlignment = await rating.evaluate((element) => {
+    const star = element.querySelector('svg').getBoundingClientRect()
+    const text = element.querySelector('p').getBoundingClientRect()
+    return Math.abs((star.y + star.height / 2) - (text.y + text.height / 2))
+  })
+  expect(starAlignment).toBeLessThan(2)
+  const ratingBox = await rating.boundingBox()
+  const actionBox = await firstCard.getByRole('button', { name: 'View project' }).boundingBox()
+  expect(Math.abs((ratingBox.y + ratingBox.height / 2) - (actionBox.y + actionBox.height / 2))).toBeLessThan(2)
+  await expect(firstCard.getByLabel('1 more technologies')).toBeVisible()
+  await expect(firstCard.getByText(/outbound clicks/i)).toHaveCount(0)
+  await expect(firstCard.getByRole('button', { name: /favourites/i })).toHaveCount(0)
+  await firstCard.getByRole('button', { name: /view project/i }).click()
 
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('heading', { name: 'Alpha Analytics' })).toBeVisible()
   await expect(dialog.getByRole('heading', { name: /the question, method, and delivery/i })).toBeVisible()
   await expect(dialog.getByText('Project overview')).toBeVisible()
   await expect(dialog.getByText('Approach and delivery')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: /save project|favourite/i })).toHaveCount(0)
 })
 
 test('mobile project card actions are visible without hover', async ({ page }) => {
@@ -1190,9 +1367,13 @@ test('mobile project card actions are visible without hover', async ({ page }) =
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/portfolio')
 
-  await expect(page.getByRole('button', { name: /view case study/i }).first()).toBeVisible()
-  await expect(page.getByRole('button', { name: /live project/i }).first()).toBeVisible()
-  await expect(page.getByRole('button', { name: /source/i }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /view project/i }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /live project/i })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /source/i })).toHaveCount(0)
+  await page.getByRole('button', { name: /view project/i }).first().click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('button', { name: /live project/i })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: /source code/i })).toBeVisible()
 })
 
 test('shared theme tokens drive contact controls in light and dark modes', async ({ page }) => {
