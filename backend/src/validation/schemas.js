@@ -44,7 +44,7 @@ export const browseProjectsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(24).default(9),
   category: optionalText(90),
   search: optionalText(160),
-  sort: z.enum(['date', 'title', 'views']).default('date'),
+  sort: z.enum(['date', 'title', 'views', 'rating']).default('date'),
 }).strict()
 
 export const archiveQuerySchema = z

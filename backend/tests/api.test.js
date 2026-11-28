@@ -674,6 +674,33 @@ describe('bounded public project browsing', () => {
     expect(await Activity.countDocuments({ projectId: project._id, type: 'Updated' })).toBe(3)
   })
 
+  it('publishes only visible completed projects across public routes while retaining admin access', async () => {
+    const completed = await Project.create({ ...validProject, title: 'Completed public', status: 'Completed' })
+    const active = await Project.create({ ...validProject, title: 'In progress', status: 'In Progress', featured: true })
+    const notStarted = await Project.create({ ...validProject, title: 'Not started', status: 'Not Started' })
+    const hidden = await Project.create({ ...validProject, title: 'Hidden completed', status: 'Completed', visible: false })
+    const legacy = await Project.create({ ...validProject, title: 'Legacy completed', status: ' completed ' })
+    const admin = await request(app).get('/api/projects/admin').set('Authorization', `Bearer ${token}`).expect(200)
+    expect(admin.body).toHaveLength(5)
+    const list = await request(app).get('/api/projects').expect(200)
+    expect(list.body.map(item => item._id).sort()).toEqual([completed.id, legacy.id].sort())
+    const selected = await request(app).get('/api/projects/selected').expect(200)
+    expect(selected.body.map(item => item._id).sort()).toEqual([completed.id, legacy.id].sort())
+    const browse = await request(app).get('/api/projects/browse').expect(200)
+    expect(browse.body.totalProjects).toBe(2)
+    expect(browse.body.projects.map(item => item._id).sort()).toEqual([completed.id, legacy.id].sort())
+    for (const project of [active, notStarted, hidden]) {
+      await request(app).get(`/api/projects/${project.id}`).expect(404)
+      await request(app).get(`/api/projects/${project.id}/reviews`).expect(404)
+      await request(app).patch(`/api/projects/${project.id}/hit`).expect(404)
+      await request(app).post(`/api/projects/${project.id}/reviews`).send({ stars: 5, comment: 'Not public' }).expect(404)
+    }
+    await request(app).put(`/api/projects/${active.id}`).set('Authorization', `Bearer ${token}`).send({ status: 'Completed' }).expect(200)
+    await request(app).get(`/api/projects/${active.id}`).expect(200)
+    await request(app).put(`/api/projects/${active.id}`).set('Authorization', `Bearer ${token}`).send({ status: 'In Progress' }).expect(200)
+    await request(app).get(`/api/projects/${active.id}`).expect(404)
+  })
+
   it('can create a hidden project and returns empty public lists when all projects are hidden', async () => {
     await request(app).post('/api/projects').set('Authorization', `Bearer ${token}`).send({ ...validProject, visible: false }).expect(201)
     const selected = await request(app).get('/api/projects/selected').expect(200)
@@ -714,6 +741,19 @@ describe('bounded public project browsing', () => {
     const legacy = await request(app).get('/api/projects').expect(200)
     expect(Array.isArray(legacy.body)).toBe(true)
     expect(legacy.body).toHaveLength(22)
+  })
+
+  it('sorts by average review rating before pagination, breaking ties by review count', async () => {
+    await Project.insertMany([
+      { ...validProject, title: 'Unrated', reviews: [] },
+      { ...validProject, title: 'Four', reviews: [{ stars: 4 }] },
+      { ...validProject, title: 'Five once', reviews: [{ stars: 5 }] },
+      { ...validProject, title: 'Five twice', reviews: [{ stars: 5 }, { stars: 5 }] },
+    ])
+    const first = await request(app).get('/api/projects/browse?sort=rating&limit=2&page=1').expect(200)
+    const second = await request(app).get('/api/projects/browse?sort=rating&limit=2&page=2').expect(200)
+    expect(first.body.projects.map(project => project.title)).toEqual(['Five twice', 'Five once'])
+    expect(second.body.projects.map(project => project.title)).toEqual(['Four', 'Unrated'])
   })
 
   it('handles legacy categories, literal searches, empty results, and query limits', async () => {
