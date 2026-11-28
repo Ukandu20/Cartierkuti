@@ -76,7 +76,7 @@ describe('Home', () => {
 
     expect(screen.getByText(/data science & sports analytics/i)).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: /data science for clearer business and sports decisions/i })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /view selected work/i })).toHaveAttribute('href', '/portfolio')
+    expect(screen.queryByRole('link', { name: /view selected work/i })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: /let's collaborate/i })).toHaveAttribute('href', '/contact')
     expect(screen.getByRole('heading', { name: /sports analytics/i })).toBeInTheDocument()
   })
@@ -100,7 +100,26 @@ describe('Home', () => {
     expect(within(carousel).queryByRole('button', { name: /source/i })).not.toBeInTheDocument()
   })
 
-  it('lets visitors choose projects without automatic rotation', async () => {
+  it('links capabilities to filtered project categories', () => {
+    renderWithProviders(<Home />)
+    expect(screen.getByRole('link', { name: /explore analytics and bi projects/i })).toHaveAttribute('href', '/portfolio?category=data-analytics-bi')
+    expect(screen.getByRole('link', { name: /explore sports analytics projects/i })).toHaveAttribute('href', '/portfolio?category=sports-analytics')
+  })
+
+  it('allows horizontal swipes while ignoring vertical gestures', async () => {
+    renderWithProviders(<Home />)
+    const carousel = await screen.findByRole('region', { name: 'Selected projects' })
+    await within(carousel).findByRole('button', { name: 'Next selected project' })
+    const viewport = carousel.querySelector('[data-carousel-viewport]')
+    fireEvent.touchStart(viewport, { touches: [{ clientX: 220, clientY: 100 }] })
+    fireEvent.touchEnd(viewport, { changedTouches: [{ clientX: 100, clientY: 105 }] })
+    expect(within(carousel).getByText('Project 2 of 2')).toBeInTheDocument()
+    fireEvent.touchStart(viewport, { touches: [{ clientX: 100, clientY: 100 }] })
+    fireEvent.touchEnd(viewport, { changedTouches: [{ clientX: 160, clientY: 220 }] })
+    expect(within(carousel).getByText('Project 2 of 2')).toBeInTheDocument()
+  })
+
+  it('lets visitors choose projects', async () => {
     renderWithProviders(<Home />)
 
     const carousel = await screen.findByRole('region', { name: 'Selected projects' })

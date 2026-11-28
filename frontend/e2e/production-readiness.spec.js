@@ -388,9 +388,36 @@ test('home page leads with data science and sports analytics work', async ({ pag
 
   await carousel.getByRole('button', { name: 'Next selected project' }).click()
   await expect(slides.nth(1)).toHaveAttribute('aria-hidden', 'false')
-  await expect(page.getByRole('link', { name: /view selected work/i })).toHaveAttribute('href', '/portfolio')
+  await expect(page.getByRole('link', { name: /explore all projects/i })).toHaveAttribute('href', '/portfolio')
   await expect(page.getByRole('link', { name: /start a conversation/i })).toHaveAttribute('href', '/contact')
   await expect(page.locator('main')).toHaveCount(1)
+})
+
+test('selected work advances automatically and pauses on hover', async ({ page, isMobile }) => {
+  await page.clock.install()
+  await setupApi(page)
+  await page.goto('/')
+  const carousel = page.getByRole('region', { name: 'Selected projects', exact: true })
+  await expect(carousel.getByText('Project 1 of 2')).toBeVisible()
+  await page.clock.fastForward(6100)
+  await expect(carousel.getByText('Project 2 of 2')).toBeVisible()
+  if (!isMobile) {
+    await carousel.hover()
+    await page.clock.fastForward(12000)
+    await expect(carousel.getByText('Project 2 of 2')).toBeVisible()
+    await page.mouse.move(0, 0)
+    await page.clock.fastForward(6100)
+    await expect(carousel.getByText('Project 1 of 2')).toBeVisible()
+  }
+  await expect(carousel.getByRole('button', { name: /pause carousel/i })).toHaveCount(0)
+})
+
+test('home capability links open the matching portfolio category', async ({ page }) => {
+  const api = await setupApi(page)
+  api.categories.push({ name: 'Sports Analytics', slug: 'sports-analytics' })
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Explore sports analytics projects' }).click()
+  await expect.poll(() => api.publicProjectRequests.some(request => new URL(request, 'http://fixture.test').searchParams.get('category') === 'sports-analytics')).toBe(true)
 })
 
 test('public project lists request three selected projects and one filtered archive page at a time', async ({ page }) => {
@@ -402,7 +429,7 @@ test('public project lists request three selected projects and one filtered arch
   const carousel = page.getByRole('region', { name: 'Selected projects' })
   await expect(carousel.locator('[aria-roledescription="slide"]')).toHaveCount(3)
   expect(api.publicProjectRequests).toEqual(['/api/projects/selected?limit=3'])
-  await page.getByRole('link', { name: /view selected work/i }).click()
+  await page.getByRole('link', { name: /explore all projects/i }).click()
   const archive = page.getByRole('region', { name: 'Explore the full body of work.' })
   await expect(archive.getByRole('article')).toHaveCount(9)
   await expect(archive.getByText('25 of 25 projects')).toBeVisible()
@@ -428,7 +455,7 @@ test('public navigation caches its bounded project requests', async ({ page }) =
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Alpha Analytics' })).toBeVisible()
   expect(api.projectReads).toBe(1)
-  await page.getByRole('link', { name: /view selected work/i }).click()
+  await page.getByRole('link', { name: /explore all projects/i }).click()
   await expect(page.getByRole('heading', { name: /work built to move/i })).toBeVisible()
   await expect(page.getByText('Beta Portfolio').first()).toBeVisible()
   expect(api.projectReads).toBe(2)
@@ -838,7 +865,7 @@ test('admin hides and restores projects without deleting their saved content', a
   await page.getByRole('link', { name: 'Home', exact: true }).first().click()
   await expect(page.getByRole('heading', { name: 'Beta Portfolio' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Alpha Analytics' })).toHaveCount(0)
-  await page.getByRole('link', { name: /view selected work/i }).click()
+  await page.getByRole('link', { name: /explore all projects/i }).click()
   await expect(page.getByText('1 of 1 projects')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Alpha Analytics' })).toHaveCount(0)
   await page.goBack()

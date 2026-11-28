@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { getPublicProjectPage } from '@/services/projectService'
 
 export function useProjectBrowser() {
-  const [query, setQuery] = useState({ page: 1, limit: 9, category: 'all', search: '', sort: 'date' })
+  const [searchParams] = useSearchParams()
+  const [query, setQuery] = useState(() => ({ page: 1, limit: 9, category: searchParams.get('category') || 'all', search: '', sort: 'date' }))
   const [search, setSearch] = useState('')
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
