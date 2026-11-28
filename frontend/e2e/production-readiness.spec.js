@@ -447,7 +447,7 @@ test('project card images stay compact and uncropped', async ({ page }) => {
   const standardCard = await standard.locator('xpath=ancestor::article').boundingBox()
   const featuredCard = await featured.locator('xpath=ancestor::article').boundingBox()
   expect(standardCard.width).toBeLessThanOrEqual(320)
-  expect(featuredCard.width).toBeLessThanOrEqual(900)
+  expect(featuredCard.width).toBeLessThanOrEqual(320)
   if (page.viewportSize().width >= 768) {
     const archive = page.getByRole('region', { name: 'Explore the full body of work.' })
     const cards = archive.locator('article')
@@ -455,7 +455,7 @@ test('project card images stay compact and uncropped', async ({ page }) => {
     const second = await cards.nth(1).boundingBox()
     expect(second.x - (first.x + first.width)).toBeLessThanOrEqual(33)
   }
-  for (const [image, maxHeight] of [[featured, 280], [standard, 200]]) {
+  for (const [image, maxHeight] of [[featured, 200], [standard, 200]]) {
     const dimensions = await image.evaluate((element) => ({ height: element.getBoundingClientRect().height, fit: getComputedStyle(element).objectFit }))
     expect(dimensions.height).toBeGreaterThan(0)
     expect(dimensions.height).toBeLessThanOrEqual(maxHeight)
@@ -463,19 +463,19 @@ test('project card images stay compact and uncropped', async ({ page }) => {
   }
 })
 
-test('portfolio reserves its featured section while project data loads', async ({ page }) => {
+test('portfolio reserves its project grid while project data loads', async ({ page }) => {
   await setupApi(page)
   let releaseProjects
   const pendingProjects = new Promise(resolve => { releaseProjects = resolve })
   await page.route('**/api/projects/browse?**', async route => { await pendingProjects; await route.fallback() })
   try {
     await page.goto('/portfolio', { waitUntil: 'domcontentloaded' })
-    await expect(page.getByLabel('Loading featured project')).toBeVisible()
+    await expect(page.getByLabel('Loading projects')).toBeVisible()
     const footer = await page.locator('footer').boundingBox()
     expect(footer.y).toBeGreaterThanOrEqual(page.viewportSize().height)
     releaseProjects()
     await expect(page.getByRole('heading', { name: 'Alpha Analytics' }).first()).toBeVisible()
-    await expect(page.getByLabel('Loading featured project')).toHaveCount(0)
+    await expect(page.getByLabel('Loading projects')).toHaveCount(0)
   } finally {
     releaseProjects()
   }

@@ -91,7 +91,8 @@ describe('Portfolio', () => {
     expect(screen.getAllByText('Python').length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: /live project/i })).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getAllByRole('button', { name: /view project/i })[0])
+    const card = screen.getByRole('heading', { name: 'Alias ML Project' }).closest('article')
+    fireEvent.click(within(card).getByRole('button', { name: /view project/i }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByRole('button', { name: /live project/i })).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: /source code/i })).toBeInTheDocument()

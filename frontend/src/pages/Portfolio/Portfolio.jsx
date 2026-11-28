@@ -30,7 +30,6 @@ import { absoluteUrl } from '@/utils/siteConfig'
 import { useWorkingPrinciples } from '@/hooks/useWorkingPrinciples'
 
 import ProjectList from './ProjectList'
-import ProjectCard from './ProjectCard'
 
 const PAGE_SIZE = 9
 
@@ -52,7 +51,6 @@ export default function Portfolio() {
   const page = query.page
   const sort = query.sort
   const projects = data?.projects || []
-  const featuredProject = data?.featuredProject
   const visibleCategories = [{ label: 'All', value: 'all' }, ...(data?.categories || []).map(item => ({ label: item.name, value: item.slug }))]
   const currentCategory = visibleCategories.find(item => item.value === query.category) || visibleCategories[0]
   const pageCount = Math.max(1, Math.ceil((data?.total || 0) / PAGE_SIZE))
@@ -110,30 +108,11 @@ export default function Portfolio() {
         </SimpleGrid>
       </Box>
 
-      {(loading && !data) || featuredProject ? (
-        <Box as="section" aria-labelledby="featured-project-heading" bg={'bg.raised'} borderY="1px solid" borderColor={'border.subtle'} px={{ base: 6, md: 10 }} py={{ base: 14, md: 20 }}>
-          <Box maxW="7xl" mx="auto">
-            <Stack gap={3} mb={8} maxW="760px">
-              <SectionLabel color={'accent.default'}>01 / Featured case study</SectionLabel>
-              <Heading id="featured-project-heading" fontFamily={'heading'} fontSize={{ base: '3xl', md: '4xl' }} fontWeight="500" lineHeight="1.2">
-                A closer look at the work.
-              </Heading>
-            </Stack>
-            {loading && !data ? <Skeleton minH={{ base: '760px', lg: '480px' }} borderRadius="lg" aria-label="Loading featured project" /> : <ProjectCard
-              project={featuredProject}
-              hitAndOpen={hitAndOpen}
-              onReviewSaved={onReviewSaved}
-              featured
-            />}
-          </Box>
-        </Box>
-      ) : null}
-
       <Box as="section" aria-labelledby="project-archive-heading" px={{ base: 6, md: 10 }} py={{ base: 16, md: 24 }}>
         <Box maxW="7xl" mx="auto">
           <Flex justify="space-between" align="end" gap={6} wrap="wrap" mb={10}>
             <Stack gap={3} maxW="720px">
-              <SectionLabel color={'accent.default'}>02 / Project archive</SectionLabel>
+              <SectionLabel color={'accent.default'}>01 / Project archive</SectionLabel>
               <Heading id="project-archive-heading" fontFamily={'heading'} fontSize={{ base: '3xl', md: '5xl' }} fontWeight="500" lineHeight={{ base: '1.25', md: '1.16' }}>
                 Explore the full body of work.
               </Heading>
