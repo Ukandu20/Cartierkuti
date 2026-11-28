@@ -10,7 +10,6 @@ import {
   FileUpload,
   Flex,
   Heading,
-  Image,
   Input,
   NativeSelect,
   Portal,
@@ -24,6 +23,7 @@ import { HiOutlinePhoto, HiOutlineTrash } from 'react-icons/hi2'
 import { PROJECT_METHOD_SUGGESTIONS, PROJECT_TAG_SUGGESTIONS, PROJECT_TOOL_SUGGESTIONS } from '@/utils/projectClassification'
 import { SurfaceCard } from '@/components/ui/DesignSystem'
 import TagInput from './TagInput'
+import ProjectImage from '@/components/ui/ProjectImage'
 
 const splitItems = (value) => String(value || '').split(',').map((item) => item.trim()).filter(Boolean)
 
@@ -45,10 +45,10 @@ function FormSection({ eyebrow, title, description, children }) {
 function ProjectCardPreview({ formData }) {
   const topics = splitItems(formData.tags).slice(0, 4)
   return (
-    <SurfaceCard overflow="hidden" boxShadow="none">
-      <AspectRatio ratio={16 / 10} bg="bg.raised">
-        <Image src={formData.imageUrl || '/placeholder.svg'} alt="Project card preview" objectFit="contain" />
-      </AspectRatio>
+    <SurfaceCard overflow="hidden" boxShadow="none" w="full" maxW="320px" mx="auto">
+      <Box h="200px" bg="bg.raised">
+        <ProjectImage imageUrl={formData.imageUrl} alt="Project card preview" w="full" h="full" objectFit="contain" />
+      </Box>
       <Stack p={5} gap={3}>
         <Flex justify="space-between" align="center" gap={3} wrap="wrap">
           <Text fontFamily="mono" fontSize="xs" color="accent.default" textTransform="uppercase" letterSpacing="0.12em">
@@ -237,7 +237,7 @@ export default function ProjectEditorDialog({
                     <Field.Root invalid={Boolean(errors.imageUrl)}>
                       <Field.Label>Preview image</Field.Label>
                       <AspectRatio ratio={16 / 10} bg="bg.raised" borderRadius="md" overflow="hidden" border="1px solid" borderColor="border.subtle">
-                        <Image src={formData.imageUrl || '/placeholder.svg'} alt={formData.imageUrl ? 'Current project preview' : 'Placeholder project preview'} objectFit="contain" />
+                        <ProjectImage imageUrl={formData.imageUrl} alt={formData.imageUrl ? 'Current project preview' : 'Placeholder project preview'} objectFit="contain" />
                       </AspectRatio>
                       <Flex gap={2} wrap="wrap">
                         <FileUpload.Root accept="image/png,image/jpeg,image/webp">
@@ -254,14 +254,14 @@ export default function ProjectEditorDialog({
                           </Button>
                         ) : null}
                       </Flex>
-                      <Field.HelperText>PNG, JPG or WebP. Use a 16:10 image under 2 MB.</Field.HelperText>
+                      <Field.HelperText>PNG, JPG or WebP, under 2 MB. A 16:10 image around 1600 ? 1000 pixels is recommended. Images are scaled to fit without cropping.</Field.HelperText>
                       <Field.ErrorText>{errors.imageUrl}</Field.ErrorText>
                     </Field.Root>
 
                     <Flex justify="space-between" align="center" gap={4} p={4} bg="bg.subtle" borderRadius="md">
                       <Box>
                         <Text fontWeight="700">Show on public website</Text>
-                        <Text color="fg.muted" fontSize="sm">Turn off to hide this project. Its content, reviews, and views stay saved.</Text>
+                        <Text color="fg.muted" fontSize="sm">Only completed projects appear publicly. Turn off to keep a completed project hidden; its content and activity remain saved.</Text>
                       </Box>
                       <Switch.Root checked={formData.visible !== false} onCheckedChange={(details) => setFormData((current) => ({ ...current, visible: Boolean(details.checked) }))}>
                         <Switch.HiddenInput name="visible" aria-label="Show on public website" />

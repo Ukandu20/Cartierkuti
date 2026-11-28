@@ -1,29 +1,50 @@
 import React, { useMemo } from 'react'
 import {
-  Badge,
   Box,
   Button,
   Flex,
+  Heading,
   IconButton,
-  Image,
   Input,
   Menu,
   NativeSelect,
   Portal,
   Stack,
+  Status,
   Table,
   Text,
 } from '@chakra-ui/react'
 import { HiDotsVertical, HiEye, HiPencil, HiTrash } from 'react-icons/hi'
 import PaginationControls from '@/components/pagination/pagination'
+import ProjectImage from '@/components/ui/ProjectImage'
 import { fieldStyles, interactiveSurfaceStyles, SurfaceCard } from '@/components/ui/DesignSystem'
 import { calendarDate } from '@/utils/formatDate'
+import { getProjectVisibility } from '../adminDashboardUtils'
 
 const statusPalette = (status = '') => {
   const normalized = status.toLowerCase()
   if (normalized.includes('complete') || normalized.includes('finish')) return 'green'
   if (normalized.includes('progress') || normalized.includes('active')) return 'blue'
   return 'gray'
+}
+
+const ProjectStatus = ({ project }) => (
+  <Status.Root colorPalette={statusPalette(project.status)} size="sm">
+    <Status.Indicator />{project.status || 'Not set'}
+  </Status.Root>
+)
+
+const FeaturedStatus = ({ project }) => (
+  <Status.Root colorPalette={project.featured ? 'yellow' : 'gray'} size="sm">
+    <Status.Indicator />{project.featured ? 'Featured' : 'Not featured'}
+  </Status.Root>
+)
+
+const VisibilityStatus = ({ project }) => {
+  const visibility = getProjectVisibility(project)
+  const labels = { hidden: 'Hidden', pending: 'Pending completion', public: 'Public' }
+  const colors = { hidden: 'gray', pending: 'orange', public: 'green' }
+  return <Status.Root colorPalette={colors[visibility]} size="sm"><Status.Indicator />{labels[visibility]}</Status.Root>
 }
 
 const projectDate = (project) => {
@@ -44,7 +65,7 @@ const ProjectIdentity = ({ project, compact = false }) => (
       borderColor="border.subtle"
     >
       {project.imageUrl ? (
-        <Image src={project.imageUrl} alt="" boxSize="full" objectFit="cover" />
+        <ProjectImage imageUrl={project.imageUrl} thumbnail alt="" boxSize="full" objectFit="contain" />
       ) : (
         <Flex boxSize="full" align="center" justify="center" color="fg.muted" fontWeight="bold">
           {(project.title || 'P').slice(0, 1).toUpperCase()}
@@ -76,7 +97,7 @@ const ProjectActions = ({ project, onEdit, onDelete, onAnalytics, onToggleVisibi
           </Menu.Item>
           <Menu.Separator />
           <Menu.Item value="visibility" onClick={() => onToggleVisibility(project)}>
-            <HiEye /> {project.visible === false ? 'Show on website' : 'Hide from website'}
+            <HiEye /> {project.visible === false ? (getProjectVisibility({ ...project, visible: true }) === 'pending' ? 'Show when completed' : 'Show on website') : 'Hide from website'}
           </Menu.Item>
           <Menu.Item value="delete" color="fg.error" onClick={() => onDelete(project)}>
             <HiTrash /> Delete
@@ -94,12 +115,12 @@ const ProjectCard = ({ project, onEdit, onDelete, onAnalytics, onToggleVisibilit
       <ProjectActions project={project} onEdit={onEdit} onDelete={onDelete} onAnalytics={onAnalytics} onToggleVisibility={onToggleVisibility} changingVisibility={changingVisibility} />
     </Flex>
     <Flex mt={4} gap={2} wrap="wrap">
-      <Badge colorPalette={statusPalette(project.status)} variant="subtle">{project.status || 'Not set'}</Badge>
-      {project.featured && <Badge colorPalette="yellow" variant="subtle">Featured</Badge>}
-      <Badge colorPalette={project.visible === false ? 'gray' : 'green'} variant="subtle">{project.visible === false ? 'Hidden' : 'Public'}</Badge>
+      <ProjectStatus project={project} />
+      <FeaturedStatus project={project} />
+      <VisibilityStatus project={project} />
     </Flex>
     <Flex mt={4} pt={3} borderTopWidth="1px" borderColor="border.subtle" justify="space-between" gap={4}>
-      <Box><Text fontSize="xs" color="fg.muted">Views</Text><Text fontWeight="semibold">{project.views || 0}</Text></Box>
+      <Box><Text fontSize="xs" color="fg.muted">Outbound clicks</Text><Text fontWeight="semibold">{project.views || 0}</Text></Box>
       <Box textAlign="right"><Text fontSize="xs" color="fg.muted">Updated</Text><Text fontSize="sm" fontWeight="medium">{projectDate(project)}</Text></Box>
     </Flex>
   </Box>
@@ -140,18 +161,17 @@ export default function ProjectTableSection({
     <SurfaceCard
       as="section"
       aria-labelledby="admin-projects-heading"
-      mb={8}
       borderColor={dialogBorder}
       overflow="hidden"
     >
       <Flex p={{ base: 4, md: 5 }} justify="space-between" align="center" wrap="wrap" gap={3} borderBottomWidth="1px" borderColor={dialogBorder}>
         <Box>
-          <Text as="h2" id="admin-projects-heading" fontSize="xl" fontWeight="bold">Projects</Text>
-          <Text fontSize="sm" color="fg.muted">{filteredProjectCount} of {projects.length} projects</Text>
+          <Heading as="h2" id="admin-projects-heading" fontFamily="body" fontSize="lg" fontWeight="bold" lineHeight="1.3">Projects</Heading>
+          <Text mt={1} fontSize="sm" color="fg.muted">{filteredProjectCount} of {projects.length} projects</Text>
         </Box>
       </Flex>
 
-      <Flex p={{ base: 4, md: 5 }} gap={3} align="center" wrap="wrap" bg="bg.subtle">
+      <Flex p={{ base: 4, md: 5 }} gap={2} align="center" wrap="nowrap" overflowX="auto" bg="bg.subtle" aria-label="Project search and filters">
         <Input
           value={search}
           onChange={(event) => onSearchChange(event.target.value)}
@@ -159,9 +179,9 @@ export default function ProjectTableSection({
           aria-label="Search projects"
           bg={dialogBg}
           {...fieldStyles}
-          maxW={{ base: '100%', md: '320px' }}
+          flex="2 1 200px" minW="160px"
         />
-        <NativeSelect.Root maxW={{ base: '100%', sm: '190px' }}>
+        <NativeSelect.Root flex="1 1 145px" minW="135px">
           <NativeSelect.Field value={statusFilter} onChange={(event) => onStatusFilterChange(event.target.value)} {...fieldStyles} aria-label="Filter by status">
             <option value="all">All statuses</option>
             <option value="Not Started">Not Started</option>
@@ -170,22 +190,23 @@ export default function ProjectTableSection({
           </NativeSelect.Field>
           <NativeSelect.Indicator />
         </NativeSelect.Root>
-        <NativeSelect.Root maxW={{ base: '100%', sm: '210px' }}>
+        <NativeSelect.Root flex="1 1 165px" minW="145px">
           <NativeSelect.Field value={categoryFilter} onChange={(event) => onCategoryFilterChange(event.target.value)} {...fieldStyles} aria-label="Filter by category">
             <option value="all">All categories</option>
             {categories.map((category) => <option key={category} value={category}>{category}</option>)}
           </NativeSelect.Field>
           <NativeSelect.Indicator />
         </NativeSelect.Root>
-        <NativeSelect.Root maxW={{ base: '100%', sm: '190px' }}>
+        <NativeSelect.Root flex="1 1 145px" minW="135px">
           <NativeSelect.Field value={visibilityFilter} onChange={(event) => onVisibilityFilterChange(event.target.value)} {...fieldStyles} aria-label="Filter by visibility">
             <option value="all">All visibility</option>
             <option value="public">Public projects</option>
             <option value="hidden">Hidden projects</option>
+            <option value="pending">Pending completion</option>
           </NativeSelect.Field>
           <NativeSelect.Indicator />
         </NativeSelect.Root>
-        {hasFilters && <Button size="sm" variant="ghost" onClick={onClearFilters}>Clear filters</Button>}
+        {hasFilters && <Button size="sm" variant="ghost" flexShrink={0} onClick={onClearFilters}>Clear filters</Button>}
       </Flex>
 
       {paginatedProjects.length ? (
@@ -197,7 +218,7 @@ export default function ProjectTableSection({
                   <Table.ColumnHeader pl={5}>Project</Table.ColumnHeader>
                   <Table.ColumnHeader>Status</Table.ColumnHeader>
                   <Table.ColumnHeader>Featured</Table.ColumnHeader>
-                  <Table.ColumnHeader textAlign="end">Views</Table.ColumnHeader>
+                  <Table.ColumnHeader textAlign="end">Outbound clicks</Table.ColumnHeader>
                   <Table.ColumnHeader>Visibility</Table.ColumnHeader>
                   <Table.ColumnHeader>Updated</Table.ColumnHeader>
                   <Table.ColumnHeader width="56px"><Text srOnly>Actions</Text></Table.ColumnHeader>
@@ -207,10 +228,10 @@ export default function ProjectTableSection({
                 {paginatedProjects.map((project) => (
                   <Table.Row key={project.id || project._id}>
                     <Table.Cell pl={5} minW="240px"><ProjectIdentity project={project} /></Table.Cell>
-                    <Table.Cell><Badge colorPalette={statusPalette(project.status)} variant="subtle">{project.status || 'Not set'}</Badge></Table.Cell>
-                    <Table.Cell>{project.featured ? <Badge colorPalette="yellow" variant="subtle">Featured</Badge> : <Text color="fg.muted">—</Text>}</Table.Cell>
+                    <Table.Cell><ProjectStatus project={project} /></Table.Cell>
+                    <Table.Cell><FeaturedStatus project={project} /></Table.Cell>
                     <Table.Cell textAlign="end" fontWeight="medium">{project.views || 0}</Table.Cell>
-                    <Table.Cell><Badge colorPalette={project.visible === false ? 'gray' : 'green'} variant="subtle">{project.visible === false ? 'Hidden' : 'Public'}</Badge></Table.Cell>
+                    <Table.Cell><VisibilityStatus project={project} /></Table.Cell>
                     <Table.Cell whiteSpace="nowrap">{projectDate(project)}</Table.Cell>
                     <Table.Cell><ProjectActions project={project} onEdit={onOpenEdit} onDelete={onConfirmDelete} onAnalytics={onOpenAnalytics} onToggleVisibility={onToggleVisibility} changingVisibility={changingVisibility} /></Table.Cell>
                   </Table.Row>

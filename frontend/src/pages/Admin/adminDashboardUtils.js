@@ -72,6 +72,7 @@ export const isInProgress = (value) => {
 }
 
 export const isCompleted = (value) => normalizeStatus(value) === 'completed'
+export const getProjectVisibility = (project) => project.visible === false ? 'hidden' : isCompleted(project.status) ? 'public' : 'pending'
 
 export const normalizeResumeForm = (data = {}) => {
   const safeArray = (value) => (Array.isArray(value) ? value : [])

@@ -20,6 +20,7 @@ import {
   getAvgStars,
   getFilteredProjects,
   getProjectAnalytics,
+  getProjectVisibility,
   getProjectFilterLabel,
   isInProgress,
   projectToFormData,
@@ -154,6 +155,7 @@ export default function AdminDashboard() {
   const [isAnalyticsOpen, setAnalyticsOpen] = useState(false)
   const [isCategoryManagerOpen, setCategoryManagerOpen] = useState(false)
   const [isProjectAnalyticsOpen, setProjectAnalyticsOpen] = useState(false)
+  const [projectAnalyticsFromOverview, setProjectAnalyticsFromOverview] = useState(false)
   const [isProjectDiscardOpen, setProjectDiscardOpen] = useState(false)
   const [toDelete, setToDelete] = useState(null)
   const [isSavingProject, setIsSavingProject] = useState(false)
@@ -162,6 +164,8 @@ export default function AdminDashboard() {
   const [projectAnalyticsTarget, setProjectAnalyticsTarget] = useState(null)
   const [projectAnalyticsActivities, setProjectAnalyticsActivities] = useState([])
   const [projectAnalyticsLoading, setProjectAnalyticsLoading] = useState(false)
+  const [projectAnalyticsError, setProjectAnalyticsError] = useState('')
+  const projectAnalyticsRequest = useRef(0)
   const cancelRef = useRef()
   const listRef = useRef(null)
   const imageUploadInFlightRef = useRef(false)
@@ -182,7 +186,7 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     const filteredLength = getFilteredProjects(projects, projectFilter)
-      .filter((project) => projectVisibilityFilter === 'all' || (project.visible !== false) === (projectVisibilityFilter === 'public'))
+      .filter((project) => projectVisibilityFilter === 'all' || getProjectVisibility(project) === projectVisibilityFilter)
       .filter((project) => projectStatusFilter === 'all' || project.status === projectStatusFilter)
       .filter((project) => projectCategoryFilter === 'all' || project.category === projectCategoryFilter)
       .filter((project) => {
@@ -290,23 +294,27 @@ export default function AdminDashboard() {
     listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  const openProjectAnalytics = async (project) => {
+  const openProjectAnalytics = async (project, fromOverview = false) => {
     if (!project) return
+    setProjectAnalyticsFromOverview(fromOverview)
     setProjectAnalyticsTarget(project)
     setProjectAnalyticsOpen(true)
     const projectId = project.id || project._id
     if (!projectId) return
+    const requestId = ++projectAnalyticsRequest.current
+    setProjectAnalyticsActivities([])
+    setProjectAnalyticsError('')
     setProjectAnalyticsLoading(true)
     try {
       const { data } = await apiClient.get('/api/activities', {
         params: { projectId, page: 1, limit: 5 },
       })
-      setProjectAnalyticsActivities(Array.isArray(data.activities) ? data.activities : [])
+      if (requestId === projectAnalyticsRequest.current) setProjectAnalyticsActivities(Array.isArray(data.activities) ? data.activities : [])
     } catch (error) {
       reportAdminError(error)
-      setProjectAnalyticsActivities([])
+      if (requestId === projectAnalyticsRequest.current) setProjectAnalyticsError('Project activity could not be loaded.')
     } finally {
-      setProjectAnalyticsLoading(false)
+      if (requestId === projectAnalyticsRequest.current) setProjectAnalyticsLoading(false)
     }
   }
 
@@ -365,7 +373,7 @@ export default function AdminDashboard() {
     const visible = project.visible === false
     try {
       await apiClient.put(`/api/projects/${project.id}`, { visible })
-      toaster.create({ title: visible ? 'Project is now public' : 'Project hidden from the website', type: 'success', closable: true })
+      toaster.create({ title: visible ? (getProjectVisibility({ ...project, visible: true }) === 'public' ? 'Project is now public' : 'Project will appear when completed') : 'Project hidden from the website', type: 'success', closable: true })
       await Promise.all([fetchProjects(), fetchActivities()])
     } catch (error) {
       reportAdminError(error)
@@ -454,17 +462,17 @@ export default function AdminDashboard() {
     : 'No views yet'
 
   const kpis = useMemo(() => [
-    { label: 'Total Projects', value: projects.length, desc: 'all projects', icon: HiFolderOpen, onClick: () => handleProjectFilter('all') },
-    { label: 'Active Projects', value: projects.filter((project) => isInProgress(project.status)).length, desc: 'in progress', icon: HiPlay, onClick: () => handleProjectFilter('active') },
-    { label: 'Most Viewed', value: mostViewedProject?.views || 0, desc: 'peak views', icon: HiEye, onClick: () => openProjectAnalytics(mostViewedProject), extra: mostViewedMeta },
-    { label: 'Featured Projects', value: projects.filter((project) => project.featured).length, desc: 'your best', icon: HiStar, onClick: () => handleProjectFilter('featured') },
-  ], [projects, mostViewedProject, mostViewedMeta])
+    { label: 'Total Projects', value: projects.length, desc: 'all projects', selected: projectFilter === 'all', icon: HiFolderOpen, onClick: () => handleProjectFilter('all') },
+    { label: 'Active Projects', value: projects.filter((project) => isInProgress(project.status)).length, desc: 'in progress', selected: projectFilter === 'active', icon: HiPlay, onClick: () => handleProjectFilter('active') },
+    { label: 'Most Clicked', value: mostViewedProject?.views || 0, desc: 'peak views', icon: HiEye, onClick: mostViewedProject ? () => openProjectAnalytics(mostViewedProject) : undefined, extra: mostViewedMeta },
+    { label: 'Featured Projects', value: projects.filter((project) => project.featured).length, desc: 'your best', selected: projectFilter === 'featured', icon: HiStar, onClick: () => handleProjectFilter('featured') },
+  ], [projects, mostViewedProject, mostViewedMeta, projectFilter])
 
   const analytics = useMemo(() => getProjectAnalytics(projects), [projects])
   const filteredProjects = useMemo(() => {
     const query = projectSearch.trim().toLowerCase()
     return getFilteredProjects(projects, projectFilter)
-      .filter((project) => projectVisibilityFilter === 'all' || (project.visible !== false) === (projectVisibilityFilter === 'public'))
+      .filter((project) => projectVisibilityFilter === 'all' || getProjectVisibility(project) === projectVisibilityFilter)
       .filter((project) => projectStatusFilter === 'all' || project.status === projectStatusFilter)
       .filter((project) => projectCategoryFilter === 'all' || project.category === projectCategoryFilter)
       .filter((project) => !query || [project.title, project.category, project.status, ...(project.tags || []), ...(project.methods || []), ...(project.tools || [])]
@@ -523,7 +531,8 @@ export default function AdminDashboard() {
             onRetry={fetchProjects}
           />
         )}
-        <Box ref={listRef}>
+        <Box display="grid" gridTemplateColumns={{ base: 'minmax(0, 1fr)', xl: 'minmax(0, 2fr) minmax(0, 1fr)' }} gap={6} alignItems="start">
+        <Box ref={listRef} minW={0}>
           {projectFilter !== 'all' && <Text fontSize="sm" color="fg.muted" mb={2}>Showing {projectFilterLabel.toLowerCase()} projects</Text>}
           <ProjectTableSection
             projects={projects}
@@ -578,11 +587,20 @@ export default function AdminDashboard() {
           dialogBorder={dialogBorder}
         />
 
+        </Box>
+
         <ActivityAnalyticsDialog
           open={isAnalyticsOpen}
           onOpenChange={(details) => setAnalyticsOpen(details.open)}
           projects={projects}
           analytics={analytics}
+          loading={loading}
+          error={error}
+          onRetry={fetchProjects}
+          onSelectProject={(project) => {
+            setAnalyticsOpen(false)
+            openProjectAnalytics(project, true)
+          }}
           onClose={() => setAnalyticsOpen(false)}
           bg={bg}
           accent={accent}
@@ -597,6 +615,12 @@ export default function AdminDashboard() {
           project={projectAnalyticsTarget}
           activities={projectAnalyticsActivities}
           loading={projectAnalyticsLoading}
+          error={projectAnalyticsError}
+          onRetry={() => openProjectAnalytics(projectAnalyticsTarget, projectAnalyticsFromOverview)}
+          onBack={projectAnalyticsFromOverview ? () => {
+            setProjectAnalyticsOpen(false)
+            setAnalyticsOpen(true)
+          } : undefined}
           getAvgStars={getAvgStars}
           onClose={() => setProjectAnalyticsOpen(false)}
           bg={bg}

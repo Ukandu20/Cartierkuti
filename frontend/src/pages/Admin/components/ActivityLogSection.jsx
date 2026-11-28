@@ -47,11 +47,11 @@ export default function ActivityLogSection({
   }
 
   return (
-    <SurfaceCard as="section" aria-label="Recent activity" aria-busy={loading} p={{ base: 4, md: 5 }} bg={dialogBg} borderColor={dialogBorder} h="full">
+    <SurfaceCard as="section" aria-label="Recent activity" aria-busy={loading} p={{ base: 4, md: 5 }} bg={dialogBg} borderColor={dialogBorder} minW={0}>
       <Flex justify="space-between" align="center" mb={hasFilters ? 3 : 4} gap={3} wrap="wrap">
         <Box>
-          <Heading size="md">Recent activity</Heading>
-          <Text fontSize="xs" color="fg.muted">{totalActivities} events</Text>
+          <Heading as="h2" fontFamily="body" fontSize="lg" fontWeight="bold" lineHeight="1.3">Recent activity</Heading>
+          <Text mt={1} fontSize="sm" color="fg.muted">{totalActivities} events</Text>
         </Box>
         <Button size="sm" variant={filtersOpen ? 'subtle' : 'outline'} onClick={toggleFilters} aria-expanded={filtersOpen}>
           <HiFilter /> Filters {hasFilters ? '(active)' : ''}
@@ -106,7 +106,7 @@ export default function ActivityLogSection({
       </SimpleGrid>
 
       {!loading && !error && pageCount > 1 && (
-        <Flex justify="center" mt={4}>
+        <Flex justify="safe center" overflowX="auto" mt={4} pb={1}>
           <PaginationControls
             count={totalActivities}
             pageSize={pageSize}

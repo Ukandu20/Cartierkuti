@@ -1,5 +1,5 @@
 import React from 'react'
-import { Box, Flex, SimpleGrid, Text } from '@chakra-ui/react'
+import { Box, Card, Flex, SimpleGrid, Stat, Text } from '@chakra-ui/react'
 import { interactiveSurfaceStyles } from '@/components/ui/DesignSystem'
 
 const handleActionKey = (event, action, disabled) => {
@@ -8,56 +8,39 @@ const handleActionKey = (event, action, disabled) => {
   action()
 }
 
-const StatCard = ({ label, value, desc, icon: IconComp, onClick, disabled, extra }) => {
-  const accent = 'accent.default'
-  const border = 'border.subtle'
-  const idleTxt = 'fg.muted'
-
+const StatCard = ({ label, value, icon: IconComp, onClick, disabled, selected }) => {
+  const interactive = Boolean(onClick) && !disabled
   return (
-    <Box
-      p={5}
+    <Card.Root
+      as={onClick ? 'button' : 'div'}
+      type={onClick ? 'button' : undefined}
+      disabled={onClick ? disabled : undefined}
+      aria-pressed={selected}
+      onClick={onClick}
+      textAlign="start"
       h="full"
-      minH="172px"
-      display="flex"
-      flexDirection="column"
+      minH="80px"
       {...interactiveSurfaceStyles}
-      _hover={{
-        boxShadow: !disabled ? 'md' : 'sm',
-        transform: !disabled ? 'translateY(-2px)' : undefined,
-        cursor: !disabled ? 'pointer' : undefined,
-      }}
-      _focusVisible={{ outline: '2px solid', outlineColor: accent, outlineOffset: '3px' }}
-      role={onClick ? 'button' : undefined}
-      tabIndex={!disabled && onClick ? 0 : undefined}
-      aria-disabled={disabled || undefined}
-      onClick={!disabled ? onClick : undefined}
-      onKeyDown={(event) => handleActionKey(event, onClick, disabled)}
-      opacity={disabled ? 0.6 : 1}
+      borderColor={selected ? 'brand.focusRing' : 'border.subtle'}
+      boxShadow={selected ? '0 0 0 1px var(--chakra-colors-brand-focus-ring)' : 'sm'}
+      cursor={interactive ? 'pointer' : 'default'}
+      _hover={interactive ? { transform: 'translateY(-2px)', boxShadow: 'md', borderColor: 'brand.border' } : {}}
+      _focusVisible={{ outline: '2px solid', outlineColor: 'brand.focusRing', outlineOffset: '3px' }}
     >
-      <Flex align="flex-start" justify="space-between" mb={3} gap={4}>
-        <Box>
-          <Text fontSize="md" fontWeight="bold" mb={1}>{label}</Text>
-          <Text fontSize="xs" color={idleTxt} opacity={0.7}>{desc}</Text>
-        </Box>
-        <Box
-          display="grid"
-          placeItems="center"
-          boxSize="40px"
-          borderRadius="md"
-          bg="bg.subtle"
-          borderWidth="1px"
-          borderColor={border}
-        >
-          <IconComp size="1.2rem" color={accent} />
-        </Box>
-      </Flex>
-      <Box mt="auto">
-        <Text fontSize="3xl" fontWeight="bold" color={accent}>{value}</Text>
-        <Text mt={1} minH="18px" fontSize="xs" color={idleTxt} opacity={0.75}>
-          {extra || ''}
-        </Text>
-      </Box>
-    </Box>
+      <Card.Body px={4} py={3} w="full">
+        <Stat.Root size="md" h="full">
+          <Flex align="center" justify="space-between" gap={3} h="full">
+            <Box minW={0}>
+              <Stat.Label fontSize="sm" fontWeight="semibold" color="fg.default">{label}</Stat.Label>
+              <Stat.ValueText display="flex" mt={1} color="accent.default">{value}</Stat.ValueText>
+            </Box>
+            <Box display="grid" placeItems="center" boxSize="36px" flexShrink={0} borderRadius="md" bg="bg.subtle" borderWidth="1px" borderColor="border.subtle" color="accent.default">
+              <IconComp size="1.2rem" aria-hidden="true" />
+            </Box>
+          </Flex>
+        </Stat.Root>
+      </Card.Body>
+    </Card.Root>
   )
 }
 
