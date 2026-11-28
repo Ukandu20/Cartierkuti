@@ -13,6 +13,7 @@ import {
   Spinner,
   Stack,
   Text,
+  Timeline,
 } from '@chakra-ui/react'
 import { Helmet } from 'react-helmet-async'
 import { Link } from 'react-router-dom'
@@ -20,7 +21,7 @@ import { FaDownload, FaExternalLinkAlt } from 'react-icons/fa'
 import { getPublicResume } from '@/services/resumeService'
 import EducationDetails from './EducationDetails'
 import HighlightTags from './HighlightTags'
-import { formatStudyPeriod } from '@/utils/educationDates'
+import { educationDateFields, formatStudyPeriod, isStudyInProgress } from '@/utils/educationDates'
 import AboutExtras from './AboutExtras'
 import { getResumeDownloadFilename, getResumeDownloadUrl } from '@/hooks/useResumeDownload'
 import FormattedParagraphs from '@/components/ui/FormattedParagraphs'
@@ -107,6 +108,27 @@ const headingWrapProps = {
   whiteSpace: 'normal',
   wordBreak: 'normal',
   overflowWrap: 'break-word',
+}
+
+// Experience periods are free text, so use recognizable year/month values and
+// keep entries without a date in their original order at the end.
+function timelineDateKey(item, education = false) {
+  const period = item.period || ''
+  const dates = [...period.matchAll(/\b(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2]))?\b/g)].map(match => match[0])
+  const fields = education ? educationDateFields(item) : {}
+  const ongoing = (education && isStudyInProgress(item.status)) || /\b(present|current|ongoing)\b/i.test(period)
+  const start = fields.startDate || dates[0] || ''
+  const end = fields.finishDate || dates[dates.length - 1] || start
+  const value = date => /^\d{4}(?:-\d{2})?$/.test(date) ? Number(date.replace('-', '').padEnd(6, '0')) : 0
+  return [ongoing ? 1 : 0, value(end), value(start)]
+}
+
+function sortTimeline(items, education = false) {
+  return [...items].sort((a, b) => {
+    const aKey = timelineDateKey(a, education)
+    const bKey = timelineDateKey(b, education)
+    return bKey[0] - aKey[0] || bKey[1] - aKey[1] || bKey[2] - aKey[2]
+  })
 }
 
 export default function About() {
@@ -199,21 +221,23 @@ export function AboutContent({ resume, loading = false, preview = false }) {
 
           {resume.education.length ? <Box>
             <SectionLabel color={'fg.muted'}>{content.educationLabel}</SectionLabel>
-            <Stack mt={4} borderTop="1px solid" borderColor={'border.subtle'}>
-              {resume.education.map((item, index) => (
-                <Box key={`${item.school}-${index}`} py={6} borderBottom="1px solid" borderColor={'border.subtle'}>
-                  <Stack gap={3}>
-                    <Box>
-                      <EducationDetails item={item} />
-                    </Box>
-                    <Text fontFamily={'mono'} fontSize="xs" color={'fg.muted'} textAlign="left">
+            <Timeline.Root as="ol" aria-label="Education timeline" colorPalette="brand" size="sm" mt={6}>
+              {sortTimeline(resume.education, true).map((item, index) => (
+                <Timeline.Item as="li" key={`${item.school}-${index}`}>
+                  <Timeline.Connector aria-hidden="true">
+                    <Timeline.Separator />
+                    <Timeline.Indicator />
+                  </Timeline.Connector>
+                  <Timeline.Content minW={0} pb={7}>
+                    <Text fontFamily={'mono'} fontSize="xs" color={'fg.muted'}>
                       {formatStudyPeriod(item)}
                     </Text>
-                  </Stack>
-                  {item.bullets?.length ? <Box mt={4}><HighlightTags items={item.bullets} label="Education highlights" /></Box> : null}
-                </Box>
+                    <EducationDetails item={item} />
+                    {item.bullets?.length ? <Box mt={3}><HighlightTags items={item.bullets} label="Education highlights" /></Box> : null}
+                  </Timeline.Content>
+                </Timeline.Item>
               ))}
-            </Stack>
+            </Timeline.Root>
           </Box> : null}
         </SimpleGrid>
       </Box>
@@ -236,36 +260,29 @@ export function AboutContent({ resume, loading = false, preview = false }) {
               </Heading>
             </Stack>
 
-            <SimpleGrid columns={{ base: 1, lg: resume.certifications.length ? 2 : 1 }} gap={{ base: 12, lg: 20 }}>
-              <Stack gap={0} borderTop="1px solid" borderColor={'border.subtle'}>
-                {resume.experience.map((item, index) => (
-                  <Box key={`${item.role}-${index}`} py={{ base: 7, md: 9 }} borderBottom="1px solid" borderColor={'border.subtle'}>
-                    <SimpleGrid columns={{ base: 1, sm: '140px 1fr' }} gap={{ base: 3, sm: 6 }}>
-                      <Text fontFamily={'mono'} fontSize="xs" color={'accent.default'} pt="1">
-                        {item.period}
-                      </Text>
-                      <Stack gap={4}>
-                        <Box>
-                          <Heading
-                            as="h3"
-                            fontFamily={'heading'}
-                            fontSize="2xl"
-                            fontWeight="600"
-                            lineHeight="1.3"
-                            {...headingWrapProps}
-                          >
-                            {item.role}
-                          </Heading>
+            <SimpleGrid columns={{ base: 1, lg: resume.experience.length && resume.certifications.length ? 2 : 1 }} gap={{ base: 12, lg: 20 }}>
+              {resume.experience.length ? <Timeline.Root as="ol" aria-label="Experience timeline" colorPalette="brand" size="sm">
+                {sortTimeline(resume.experience).map((item, index) => (
+                  <Timeline.Item as="li" key={`${item.role}-${index}`}>
+                    <Timeline.Connector aria-hidden="true">
+                      <Timeline.Separator />
+                      <Timeline.Indicator />
+                    </Timeline.Connector>
+                    <Timeline.Content minW={0} pb={{ base: 8, md: 10 }}>
+                      <Text fontFamily={'mono'} fontSize="xs" color={'accent.default'}>{item.period}</Text>
+                      <Box>
+                        <Heading as="h3" fontFamily={'heading'} fontSize="2xl" fontWeight="600" lineHeight="1.3" {...headingWrapProps}>
+                          {item.role}
+                        </Heading>
                           <Text color={'fg.muted'} mt={1}>
                             {item.company}{item.location ? ` · ${item.location}` : ''}
                           </Text>
-                        </Box>
-                        <HighlightTags items={item.bullets || []} label="Experience highlights" />
-                      </Stack>
-                    </SimpleGrid>
-                  </Box>
+                      </Box>
+                      <HighlightTags items={item.bullets || []} label="Experience highlights" />
+                    </Timeline.Content>
+                  </Timeline.Item>
                 ))}
-              </Stack>
+              </Timeline.Root> : null}
 
               <Stack gap={10}>
                 {resume.certifications.length ? (

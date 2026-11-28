@@ -101,6 +101,45 @@ describe('About', () => {
     }
   })
 
+  it('keeps education and experience details in their timeline order', async () => {
+    getPublicResume.mockResolvedValue({
+      ...resume,
+      education: [...resume.education, { school: 'Other School', degree: 'Diploma', period: '2018 - 2020' }],
+      experience: [...resume.experience, { role: 'Analyst', company: 'Other Lab', period: '2022 - 2024' }],
+    })
+    renderWithProviders(<About />)
+
+    const education = await screen.findByRole('list', { name: 'Education timeline' })
+    const experience = screen.getByRole('list', { name: 'Experience timeline' })
+    expect(within(education).getAllByRole('heading').map(heading => heading.textContent)).toEqual(['B.Sc. Computer Science', 'Diploma'])
+    expect(within(experience).getAllByRole('heading').map(heading => heading.textContent)).toEqual(['Data Scientist', 'Analyst'])
+    expect(within(education).getByText('Example University')).toBeInTheDocument()
+    expect(within(experience).getByText('2022 - 2024')).toBeInTheDocument()
+  })
+
+  it('sorts timelines by most recent end date, with ongoing entries first and unknown dates last', async () => {
+    getPublicResume.mockResolvedValue({
+      ...resume,
+      education: [
+        { school: 'Unknown School', degree: 'Undated' },
+        { school: 'Old School', degree: 'Older degree', startDate: '2015', finishDate: '2019' },
+        { school: 'Recent School', degree: 'Recent degree', startDate: '2020', finishDate: '2024-06' },
+        { school: 'Current School', degree: 'Current degree', status: 'In progress', startDate: '2023', expectedFinishDate: '2027' },
+      ],
+      experience: [
+        { role: 'Unknown role', period: '' },
+        { role: 'Older role', period: '2015 - 2019' },
+        { role: 'Recent role', period: '2020 - 2024' },
+        { role: 'Current role', period: '2022 - Present' },
+      ],
+    })
+    renderWithProviders(<About />)
+    const education = await screen.findByRole('list', { name: 'Education timeline' })
+    const experience = screen.getByRole('list', { name: 'Experience timeline' })
+    expect(within(education).getAllByRole('heading').map(heading => heading.textContent)).toEqual(['Current degree', 'Recent degree', 'Older degree', 'Undated'])
+    expect(within(experience).getAllByRole('heading').map(heading => heading.textContent)).toEqual(['Current role', 'Recent role', 'Older role', 'Unknown role'])
+  })
+
   it('distinguishes programs and levels and displays only visible personal and gallery content', async () => {
     getPublicResume.mockResolvedValue({ ...resume,
       education: [
