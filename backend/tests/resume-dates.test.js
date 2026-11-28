@@ -15,3 +15,17 @@ describe('education date contract', () => {
     expect(parse({ status: 'In progress', startDate: '2025', expectedFinishDate: '2024' }).success).toBe(false)
   })
 })
+
+describe('experience date contract', () => {
+  const parse = item => resumeWriteSchema.safeParse({ experience: [item] })
+  it('accepts structured and legacy dates', () => {
+    expect(parse({ startDate: '2020-09', endDate: '2024' }).success).toBe(true)
+    expect(parse({ startDate: '2024', current: true }).success).toBe(true)
+    expect(parse({ period: 'Summer 2019' }).success).toBe(true)
+  })
+  it('rejects invalid, reversed, or conflicting dates', () => {
+    expect(parse({ startDate: '2024-13' }).success).toBe(false)
+    expect(parse({ startDate: '2024', endDate: '2023' }).success).toBe(false)
+    expect(parse({ current: true, endDate: '2024' }).success).toBe(false)
+  })
+})

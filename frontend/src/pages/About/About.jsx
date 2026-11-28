@@ -1,5 +1,7 @@
 'use client'
 
+import { experienceDateFields, formatExperiencePeriod } from '@/utils/experienceDates'
+
 import React, { useEffect, useState } from 'react'
 import {
   Badge,
@@ -115,10 +117,10 @@ const headingWrapProps = {
 function timelineDateKey(item, education = false) {
   const period = item.period || ''
   const dates = [...period.matchAll(/\b(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2]))?\b/g)].map(match => match[0])
-  const fields = education ? educationDateFields(item) : {}
-  const ongoing = (education && isStudyInProgress(item.status)) || /\b(present|current|ongoing)\b/i.test(period)
+  const fields = education ? educationDateFields(item) : experienceDateFields(item)
+  const ongoing = education ? (isStudyInProgress(item.status) || (!item.status && /\bpresent\b/i.test(period))) : (fields.current || (!item.startDate && !item.endDate && /\b(present|current|ongoing)\b/i.test(period)))
   const start = fields.startDate || dates[0] || ''
-  const end = fields.finishDate || dates[dates.length - 1] || start
+  const end = fields.finishDate || fields.endDate || dates[dates.length - 1] || start
   const value = date => /^\d{4}(?:-\d{2})?$/.test(date) ? Number(date.replace('-', '').padEnd(6, '0')) : 0
   return [ongoing ? 1 : 0, value(end), value(start)]
 }
@@ -228,7 +230,7 @@ export function AboutContent({ resume, loading = false, preview = false }) {
                     <Timeline.Separator />
                     <Timeline.Indicator />
                   </Timeline.Connector>
-                  <Timeline.Content minW={0} pb={7}>
+                  <Timeline.Content minW={0} overflowWrap="anywhere" pb={7}>
                     <Text fontFamily={'mono'} fontSize="xs" color={'fg.muted'}>
                       {formatStudyPeriod(item)}
                     </Text>
@@ -268,8 +270,8 @@ export function AboutContent({ resume, loading = false, preview = false }) {
                       <Timeline.Separator />
                       <Timeline.Indicator />
                     </Timeline.Connector>
-                    <Timeline.Content minW={0} pb={{ base: 8, md: 10 }}>
-                      <Text fontFamily={'mono'} fontSize="xs" color={'accent.default'}>{item.period}</Text>
+                    <Timeline.Content minW={0} overflowWrap="anywhere" pb={{ base: 7, md: 10 }}>
+                      <Text fontFamily={'mono'} fontSize="xs" color={'accent.default'}>{formatExperiencePeriod(item)}</Text>
                       <Box>
                         <Heading as="h3" fontFamily={'heading'} fontSize="2xl" fontWeight="600" lineHeight="1.3" {...headingWrapProps}>
                           {item.role}

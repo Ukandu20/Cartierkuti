@@ -61,7 +61,7 @@ const sections = [
 
 const collectionDefaults = {
   metrics: { label: '', value: '', note: '' },
-  experience: { role: '', company: '', location: '', period: '', bulletsText: '' },
+  experience: { role: '', company: '', location: '', period: '', startDate: '', endDate: '', current: false, bulletsText: '' },
   education: { school: '', degree: '', program: '', level: '', status: '', period: '', startDate: '', finishDate: '', expectedFinishDate: '', bulletsText: '', visible: true },
   certifications: { name: '', issuer: '', year: '', credentialId: '', credentialUrl: '', showCredentialLink: true },
   personalItems: { title: '', category: 'Interest', status: '', level: '', notes: '', visible: true },
@@ -496,15 +496,20 @@ export default function AboutEditor() {
           ) : null}
 
           {!resumeLoading && activeSection === 'experience' ? (
-            <EditorSection eyebrow="03" title="Experience" description="Describe roles through outcomes, decisions, and evidence—not task lists.">
+            <EditorSection eyebrow="03" title="Experience" description="Keep highlights concise: focus on the most relevant outcomes, decisions, and evidence—not task lists.">
               {renderCollection('experience', (item, index) => item.role || `Experience ${index + 1}`, (item) => item.company || 'Add a company', (item, index) => (
                 <Stack gap={4}>
                   <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
                     <Field.Root invalid={Boolean(errors[`experience.${index}.role`])}><Field.Label>Role</Field.Label><Input value={item.role} onChange={(event) => updateCollection('experience', index, 'role', event.target.value)} /><Field.ErrorText>{errors[`experience.${index}.role`]}</Field.ErrorText></Field.Root>
                     <Field.Root invalid={Boolean(errors[`experience.${index}.company`])}><Field.Label>Company</Field.Label><Input value={item.company} onChange={(event) => updateCollection('experience', index, 'company', event.target.value)} /><Field.ErrorText>{errors[`experience.${index}.company`]}</Field.ErrorText></Field.Root>
                     <Field.Root><Field.Label>Location</Field.Label><Input value={item.location} onChange={(event) => updateCollection('experience', index, 'location', event.target.value)} /></Field.Root>
-                    <Field.Root><Field.Label>Period</Field.Label><Input value={item.period} onChange={(event) => updateCollection('experience', index, 'period', event.target.value)} placeholder="2022 – Present" /></Field.Root>
+                    <Field.Root invalid={Boolean(errors[`experience.${index}.startDate`])}><Field.Label>Role start date</Field.Label><Input value={item.startDate || ''} onChange={(event) => updateCollection('experience', index, 'startDate', event.target.value)} placeholder="2022 or 2022-09" maxLength={7} /><Field.ErrorText>{errors[`experience.${index}.startDate`]}</Field.ErrorText></Field.Root>
+                    {!item.current ? <Field.Root invalid={Boolean(errors[`experience.${index}.endDate`])}><Field.Label>Role end date</Field.Label><Input value={item.endDate || ''} onChange={(event) => updateCollection('experience', index, 'endDate', event.target.value)} placeholder="2024 or 2024-06" maxLength={7} /><Field.ErrorText>{errors[`experience.${index}.endDate`]}</Field.ErrorText></Field.Root> : null}
                   </SimpleGrid>
+                  <Switch.Root checked={Boolean(item.current)} onCheckedChange={({ checked }) => updateCollection('experience', index, 'current', Boolean(checked))}>
+                    <Switch.HiddenInput aria-label={`Current role for ${item.role || `experience ${index + 1}`}`} /><Switch.Control><Switch.Thumb /></Switch.Control><Switch.Label>Current role</Switch.Label>
+                  </Switch.Root>
+                  <Text color="fg.muted" fontSize="sm">Use a year or year and month. Existing period text is retained when no structured dates are entered.</Text>
                   <Field.Root><Field.Label>Highlights</Field.Label><TagInput value={item.bulletsText} delimiter={'\n'} commitOnComma={false} onChange={(value) => updateCollection('experience', index, 'bulletsText', value)} placeholder="Add an outcome or responsibility…" /></Field.Root>
                 </Stack>
               ))}

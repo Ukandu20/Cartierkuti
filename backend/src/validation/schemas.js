@@ -245,10 +245,18 @@ export const resumeWriteSchema = z
             role: optionalText(160),
             company: optionalText(160),
             location: optionalText(160),
+            startDate: studyDate,
+            endDate: studyDate,
+            current: z.boolean().default(false),
             period: optionalText(120),
             bullets: stringArray,
           })
           .strict()
+          .superRefine((item, ctx) => {
+            if (item.current && item.endDate) ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'A current role cannot have an end date' })
+            const length = Math.min(item.startDate?.length || 0, item.endDate?.length || 0)
+            if (length && item.endDate.slice(0, length) < item.startDate.slice(0, length)) ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'The end must be on or after the start' })
+          })
       )
       .max(30)
       .default([]),

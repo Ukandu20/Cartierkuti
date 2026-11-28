@@ -129,8 +129,8 @@ describe('About', () => {
       experience: [
         { role: 'Unknown role', period: '' },
         { role: 'Older role', period: '2015 - 2019' },
-        { role: 'Recent role', period: '2020 - 2024' },
-        { role: 'Current role', period: '2022 - Present' },
+        { role: 'Recent role', startDate: '2020', endDate: '2024-06' },
+        { role: 'Current role', startDate: '2022', current: true },
       ],
     })
     renderWithProviders(<About />)

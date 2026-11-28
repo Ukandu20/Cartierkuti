@@ -1,3 +1,4 @@
+import { experienceDateFields, experienceDateErrors, formatExperiencePeriod } from '@/utils/experienceDates'
 import { normalizeAboutContent } from '@/utils/aboutContent'
 import { educationDateFields, formatStudyPeriod, isStudyInProgress, studyDateErrors } from '@/utils/educationDates'
 import { getCategoryLabel, normalizeCategoryValue } from '@/utils/projectCategories'
@@ -92,6 +93,7 @@ export const normalizeResumeForm = (data = {}) => {
       role: item?.role || '',
       company: item?.company || '',
       location: item?.location || '',
+      ...experienceDateFields(item),
       period: item?.period || '',
       bulletsText: splitLines(safeArray(item?.bullets).join('\n')).join('\n'),
     })),
@@ -154,7 +156,10 @@ export const buildResumePayload = (form) => ({
       role: item.role?.trim() || '',
       company: item.company?.trim() || '',
       location: item.location?.trim() || '',
-      period: item.period?.trim() || '',
+      startDate: item.startDate?.trim() || '',
+      endDate: item.current ? '' : item.endDate?.trim() || '',
+      current: Boolean(item.current),
+      period: formatExperiencePeriod(item),
       bullets: splitLines(item.bulletsText),
     })),
   education: (form.education || [])
@@ -215,6 +220,7 @@ export const validateResumeForm = (form) => {
     if ((item.label || item.value || item.note) && !item.value?.trim()) errors[`metrics.${index}.value`] = `Metric ${index + 1} needs a value.`
   })
   ;(form.experience || []).forEach((item, index) => {
+    Object.entries(experienceDateErrors({ ...item, endDate: item.current ? '' : item.endDate })).forEach(([field, message]) => { errors[`experience.${index}.${field}`] = message })
     if ((item.role || item.company || item.period || item.bulletsText) && !item.role?.trim()) errors[`experience.${index}.role`] = `Experience ${index + 1} needs a role.`
     if ((item.role || item.company || item.period || item.bulletsText) && !item.company?.trim()) errors[`experience.${index}.company`] = `Experience ${index + 1} needs a company.`
   })
