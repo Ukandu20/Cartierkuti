@@ -221,7 +221,7 @@ export default function Portfolio() {
                 <SimpleGrid columns={{ base: 1, md: 2, xl: 3 }} gap={{ base: 6, md: 8 }} maxW={{ base: '320px', md: '672px', xl: '1024px' }} mx="auto" role="status" aria-label="Loading projects">
                   {Array.from({ length: 6 }).map((_, index) => (
                     <Stack key={index} bg={'bg.surface'} border="1px solid" borderColor={'border.subtle'} borderRadius="lg" overflow="hidden" minH="480px" gap={0}>
-                      <Skeleton aspectRatio="16 / 10" />
+                      <Skeleton aspectRatio="16 / 9" />
                       <Stack p={6} gap={4}><Skeleton h="4" w="32" /><Skeleton h="8" /><Skeleton h="16" /><Skeleton h="10" /></Stack>
                     </Stack>
                   ))}

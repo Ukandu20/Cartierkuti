@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import apiClient from '@/utils/axiosConfig'
 
-export const REVIEW_PAGE_SIZE = 20
+export const REVIEW_PAGE_SIZE = 3
 
 export function useProjectReviews(projectId) {
   const [reviews, setReviews] = useState([])
   const [page, setPage] = useState(0)
   const [total, setTotal] = useState(0)
-  const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const generation = useRef(0)
   const pending = useRef(false)
   const controller = useRef(null)
+  const failedPage = useRef(1)
 
   const loadPage = useCallback(async nextPage => {
     if (!projectId || pending.current) return
@@ -28,21 +28,11 @@ export function useProjectReviews(projectId) {
       if (version !== generation.current) return
       const incoming = Array.isArray(data) ? data : data?.reviews || []
       const count = Number.isFinite(data?.total) ? data.total : incoming.length
-      setReviews(current => {
-        const combined = nextPage === 1 ? incoming : [...current, ...incoming]
-        const seen = new Set()
-        return combined.filter(review => {
-          if (!review._id) return true
-          if (seen.has(review._id)) return false
-          seen.add(review._id)
-          return true
-        })
-      })
+      setReviews(incoming.slice(0, REVIEW_PAGE_SIZE))
       setPage(nextPage)
       setTotal(count)
-      setHasMore(incoming.length > 0 && nextPage * REVIEW_PAGE_SIZE < count)
     } catch {
-      if (version === generation.current) setError('Reviews could not be loaded. Please try again.')
+      if (version === generation.current) { failedPage.current = nextPage; setError('Reviews could not be loaded. Please try again.') }
     } finally {
       if (version === generation.current) {
         pending.current = false
@@ -57,7 +47,6 @@ export function useProjectReviews(projectId) {
     setReviews([])
     setPage(0)
     setTotal(0)
-    setHasMore(false)
     setError('')
     loadPage(1)
     return () => { generation.current += 1; controller.current?.abort() }
@@ -65,10 +54,13 @@ export function useProjectReviews(projectId) {
 
   const addReview = (review, count) => {
     if (!review) return
-    setReviews(current => [review, ...current.filter(item => !review._id || item._id !== review._id)])
     setTotal(current => Number.isFinite(count) ? count : current + 1)
-    if (Number.isFinite(count)) setHasMore(count > reviews.length + (reviews.some(item => review._id && item._id === review._id) ? 0 : 1))
+    if (page !== 1) {
+      loadPage(1)
+      return
+    }
+    setReviews(current => [review, ...current.filter(item => !review._id || item._id !== review._id)].slice(0, REVIEW_PAGE_SIZE))
   }
 
-  return { reviews, total, loading, error, hasMore, addReview, loadMore: () => loadPage(page + 1) }
+  return { reviews, page, total, loading, error, addReview, loadPage, retry: () => loadPage(failedPage.current) }
 }

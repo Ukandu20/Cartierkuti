@@ -25,14 +25,8 @@ import { interactiveSurfaceStyles } from '@/components/ui/DesignSystem'
 import ProjectDetails from './ProjectDetails'
 import ProjectImage from '@/components/ui/ProjectImage'
 import { getProjectRating } from '@/utils/projectRatings'
+import { formatProjectDate } from '@/utils/projectDate'
 
-const formatProjectDate = (value) => {
-  if (!value) return ''
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? ''
-    : new Intl.DateTimeFormat('en', { month: 'short', year: 'numeric' }).format(date)
-}
 
 export default function ProjectCard({
   project,
@@ -60,14 +54,13 @@ export default function ProjectCard({
         overflow="hidden"
       >
         <SimpleGrid columns={{ base: 1, lg: featured ? 2 : 1 }} h="full">
-          <Box position="relative" bg={'bg.raised'} display="flex" alignItems="center" justifyContent="center" h={featured ? { base: '200px', md: '240px', lg: 'full' } : { base: '180px', md: '200px' }} minH={featured ? { lg: '240px' } : undefined}>
+          <Box position="relative" bg={'bg.raised'} display="flex" alignItems="center" justifyContent="center" w="full" aspectRatio="16 / 9" alignSelf="center">
             <ProjectImage
               imageUrl={project.imageUrl}
               featured={featured}
               alt={`${project.title} project preview`}
               w="full"
               h="full"
-              maxH={featured ? { base: '200px', md: '240px', lg: '280px' } : { base: '180px', md: '200px' }}
               objectFit="contain"
               loading="lazy"
             />
@@ -80,25 +73,23 @@ export default function ProjectCard({
 
           <Stack p={{ base: 4, md: featured ? 6 : 5 }} gap={4} justify="space-between" minW="0">
             <Stack gap={3}>
-              <Stack gap={2} align="start">
-                <Text fontFamily={'mono'} fontSize="xs" color={'accent.default'} textTransform="uppercase" letterSpacing="0.14em">
-                  {project.category || 'Project'}
-                </Text>
-                <HStack gap={2}>
-                  {projectDate ? <Text fontFamily={'mono'} fontSize="xs" color={'fg.muted'}>{projectDate}</Text> : null}
-                </HStack>
-              </Stack>
-
-              <Heading
-                as="h3"
-                fontFamily={'heading'}
-                fontSize={featured ? { base: '2xl', md: '4xl' } : '2xl'}
-                fontWeight="600"
-                lineHeight="1.25"
-                overflowWrap="break-word"
-              >
-                {project.title}
-              </Heading>
+              <Text fontFamily={'mono'} fontSize="xs" color={'accent.default'} textTransform="uppercase" letterSpacing="0.14em">
+                {project.category || 'Project'}
+              </Text>
+              <Flex align="start" justify="space-between" gap={3}>
+                <Heading
+                  as="h3"
+                  fontFamily={'heading'}
+                  fontSize={featured ? { base: '2xl', md: '4xl' } : '2xl'}
+                  fontWeight="600"
+                  lineHeight="1.25"
+                  overflowWrap="anywhere"
+                  minW={0}
+                >
+                  {project.title}
+                </Heading>
+                {projectDate ? <Text fontFamily={'mono'} fontSize="xs" color={'fg.muted'} textAlign="right" flexShrink={0} pt={1}>{projectDate}</Text> : null}
+              </Flex>
 
               <Text color={'fg.muted'} fontSize={featured ? 'lg' : 'md'} lineHeight="1.7" lineClamp={featured ? 5 : 3}>
                 {project.description || 'A closer look at the methods, tools, and decisions behind this project.'}
@@ -138,8 +129,8 @@ export default function ProjectCard({
         <Dialog.Backdrop />
         <Dialog.Positioner p={{ base: 3, md: 6 }}>
           <Dialog.Content
-            maxW="6xl"
-            maxH="calc(100dvh - 2rem)"
+            maxW="4xl"
+            maxH="calc(100dvh - 3rem)"
             overflow="hidden"
             borderRadius="lg"
             border="1px solid"

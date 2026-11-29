@@ -24,6 +24,7 @@ import { PROJECT_METHOD_SUGGESTIONS, PROJECT_TAG_SUGGESTIONS, PROJECT_TOOL_SUGGE
 import { SurfaceCard } from '@/components/ui/DesignSystem'
 import TagInput from './TagInput'
 import ProjectImage from '@/components/ui/ProjectImage'
+import { formatProjectDate } from '@/utils/projectDate'
 
 const splitItems = (value) => String(value || '').split(',').map((item) => item.trim()).filter(Boolean)
 
@@ -44,9 +45,10 @@ function FormSection({ eyebrow, title, description, children }) {
 
 function ProjectCardPreview({ formData }) {
   const topics = splitItems(formData.tags).slice(0, 4)
+  const projectDate = formatProjectDate(formData.previewDate || formData.date)
   return (
     <SurfaceCard overflow="hidden" boxShadow="none" w="full" maxW="320px" mx="auto">
-      <Box h="200px" bg="bg.raised">
+      <Box aspectRatio="16 / 9" bg="bg.raised">
         <ProjectImage imageUrl={formData.imageUrl} alt="Project card preview" w="full" h="full" objectFit="contain" />
       </Box>
       <Stack p={5} gap={3}>
@@ -56,7 +58,10 @@ function ProjectCardPreview({ formData }) {
           </Text>
           {formData.featured ? <Badge colorPalette="brand">Featured</Badge> : null}
         </Flex>
-        <Heading as="h4" fontSize="xl" lineHeight="1.25">{formData.title || 'Untitled project'}</Heading>
+        <Flex align="start" justify="space-between" gap={3}>
+          <Heading as="h4" fontSize="xl" lineHeight="1.25" minW={0} overflowWrap="anywhere">{formData.title || 'Untitled project'}</Heading>
+          {projectDate ? <Text fontFamily="mono" fontSize="xs" color="fg.muted" textAlign="right" flexShrink={0} pt={1}>{projectDate}</Text> : null}
+        </Flex>
         <Text color="fg.muted" fontSize="sm" lineClamp={3}>{formData.description || 'Your project description will appear here.'}</Text>
         {topics.length ? (
           <Flex gap={2} wrap="wrap">
@@ -254,7 +259,7 @@ export default function ProjectEditorDialog({
                           </Button>
                         ) : null}
                       </Flex>
-                      <Field.HelperText>PNG, JPG or WebP, under 2 MB. A 16:10 image around 1600 ? 1000 pixels is recommended. Images are scaled to fit without cropping.</Field.HelperText>
+                      <Field.HelperText>PNG, JPG or WebP, under 2 MB. A 16:9 image around 1600 x 900 pixels is recommended. Images are scaled to fit without cropping.</Field.HelperText>
                       <Field.ErrorText>{errors.imageUrl}</Field.ErrorText>
                     </Field.Root>
 

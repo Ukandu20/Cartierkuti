@@ -274,6 +274,7 @@ export const projectToFormData = (project = {}) => ({
   status: project.status || '',
   tags: (project.tags || []).join(', '),
   date: project.createdDate ? new Date(project.createdDate).toISOString().slice(0, 10) : '',
+  previewDate: project.lastUpdatedDate || project.createdDate || '',
   featured: project.featured || false,
   visible: project.visible !== false,
 })

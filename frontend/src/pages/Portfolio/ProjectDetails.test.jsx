@@ -18,7 +18,7 @@ describe('ProjectDetails reviews', () => {
   beforeEach(() => {
     apiGet.mockReset()
     apiPost.mockReset()
-    apiGet.mockResolvedValue({ data: { reviews: [], total: 0, page: 1, limit: 20 } })
+    apiGet.mockResolvedValue({ data: { reviews: [], total: 0, page: 1, limit: 3 } })
     apiPost.mockResolvedValue({
       data: {
         avgStars: 5, total: 1,
@@ -64,16 +64,18 @@ describe('ProjectDetails reviews', () => {
   const details = (id = 'project-1') => <ProjectDetails project={{ _id: id, title: 'Project', tags: [] }} openLink={vi.fn()} />
   const review = id => ({ _id: String(id), stars: 4, comment: `Feedback ${id}` })
 
-  it('loads older pages without replacing the existing reviews', async () => {
-    apiGet.mockResolvedValueOnce({ data: { reviews: Array.from({ length: 20 }, (_, i) => review(i + 1)), total: 21 } })
-      .mockResolvedValueOnce({ data: { reviews: [review(21)], total: 21 } })
+  it('shows at most three reviews and navigates between pages', async () => {
+    apiGet.mockResolvedValueOnce({ data: { reviews: Array.from({ length: 3 }, (_, i) => review(i + 1)), total: 4 } })
+      .mockResolvedValueOnce({ data: { reviews: [review(4)], total: 4 } })
+      .mockResolvedValueOnce({ data: { reviews: Array.from({ length: 3 }, (_, i) => review(i + 1)), total: 4 } })
     renderWithProviders(details())
-    fireEvent.click(await screen.findByRole('button', { name: 'Load more reviews' }))
-    expect(await screen.findByText('Feedback 21')).toBeInTheDocument()
-    expect(screen.getByText('Feedback 1')).toBeInTheDocument()
-    expect(screen.getByText('Showing 21 of 21 reviews')).toBeInTheDocument()
-    expect(apiGet).toHaveBeenLastCalledWith('/api/projects/project-1/reviews', expect.objectContaining({ params: { page: 2, limit: 20 } }))
-    expect(screen.queryByRole('button', { name: 'Load more reviews' })).not.toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Next reviews' }))
+    expect(await screen.findByText('Feedback 4')).toBeInTheDocument()
+    expect(screen.queryByText('Feedback 1')).not.toBeInTheDocument()
+    expect(screen.getByText('Showing 4 of 4 reviews')).toBeInTheDocument()
+    expect(apiGet).toHaveBeenLastCalledWith('/api/projects/project-1/reviews', expect.objectContaining({ params: { page: 2, limit: 3 } }))
+    fireEvent.click(screen.getByRole('button', { name: 'Previous reviews' }))
+    expect(await screen.findByText('Feedback 1')).toBeInTheDocument()
   })
 
   it('distinguishes a load failure from no reviews and retries the failed page', async () => {
@@ -83,21 +85,21 @@ describe('ProjectDetails reviews', () => {
     expect(screen.queryByText(/No reviews yet/)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Retry reviews' }))
     expect(await screen.findByText('Feedback 1')).toBeInTheDocument()
-    expect(apiGet).toHaveBeenLastCalledWith('/api/projects/project-1/reviews', expect.objectContaining({ params: { page: 1, limit: 20 } }))
+    expect(apiGet).toHaveBeenLastCalledWith('/api/projects/project-1/reviews', expect.objectContaining({ params: { page: 1, limit: 3 } }))
   })
 
-  it('preserves loaded reviews when the next page fails and deduplicates a shifted page on retry', async () => {
-    const first = Array.from({ length: 20 }, (_, i) => review(i + 1))
-    apiGet.mockResolvedValueOnce({ data: { reviews: first, total: 21 } })
+  it('retains the current page when another page fails and retries it', async () => {
+    const first = Array.from({ length: 3 }, (_, i) => review(i + 1))
+    apiGet.mockResolvedValueOnce({ data: { reviews: first, total: 4 } })
       .mockRejectedValueOnce(new Error('Offline'))
-      .mockResolvedValueOnce({ data: { reviews: [review(20), review(21)], total: 21 } })
+      .mockResolvedValueOnce({ data: { reviews: [review(4)], total: 4 } })
     renderWithProviders(details())
-    fireEvent.click(await screen.findByRole('button', { name: 'Load more reviews' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Next reviews' }))
     await screen.findByRole('alert')
     expect(screen.getByText('Feedback 1')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Retry reviews' }))
-    expect(await screen.findByText('Feedback 21')).toBeInTheDocument()
-    expect(screen.getAllByText('Feedback 20')).toHaveLength(1)
+    expect(await screen.findByText('Feedback 4')).toBeInTheDocument()
+    expect(screen.queryByText('Feedback 1')).not.toBeInTheDocument()
   })
 
   it('ignores a late response from a previously selected project', async () => {

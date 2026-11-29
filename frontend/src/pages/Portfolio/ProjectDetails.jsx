@@ -22,7 +22,7 @@ import {
 import { toaster } from '../../components/ui/toaster'
 import apiClient from '@/utils/axiosConfig'
 import ProjectImage from '@/components/ui/ProjectImage'
-import { useProjectReviews } from '@/hooks/useProjectReviews'
+import { REVIEW_PAGE_SIZE, useProjectReviews } from '@/hooks/useProjectReviews'
 
 const formatDate = (value) => {
   if (!value) return 'Not specified'
@@ -62,7 +62,7 @@ export default function ProjectDetails({ project, openLink, onReviewSaved }) {
   const [submittingReview, setSubmittingReview] = useState(false)
   const submitting = useRef(false)
   const projectId = project?._id ?? project?.id
-  const { reviews, total, loading: loadingReviews, error: reviewError, hasMore, loadMore, addReview } = useProjectReviews(projectId)
+  const { reviews, page, total, loading: loadingReviews, error: reviewError, loadPage, retry, addReview } = useProjectReviews(projectId)
   const liveUrl = project.liveDemoLink || project.externalLink
   const tags = useMemo(() => Array.from(new Set(project.tags || [])), [project.tags])
   const methods = useMemo(() => Array.from(new Set(project.methods || [])), [project.methods])
@@ -98,7 +98,7 @@ export default function ProjectDetails({ project, openLink, onReviewSaved }) {
 
   return (
     <Stack gap={0}>
-      <Box bg="bg.raised" h={{ base: '240px', md: 'min(50vh, 420px)' }}>
+      <Box bg="bg.raised" h={{ base: '200px', md: 'min(38vh, 320px)' }}>
         <ProjectImage
           imageUrl={project.imageUrl}
           detail
@@ -200,10 +200,16 @@ export default function ProjectDetails({ project, openLink, onReviewSaved }) {
                 )}
                 {reviewError ? <Box role="alert" mt={4}>
                   <Text color="fg.muted">{reviewError}</Text>
-                  <Button variant="outline" size="sm" mt={3} onClick={loadMore} disabled={loadingReviews || submittingReview}>Retry reviews</Button>
+                  <Button variant="outline" size="sm" mt={3} onClick={retry} disabled={loadingReviews || submittingReview}>Retry reviews</Button>
                 </Box> : null}
-                {reviews.length ? <Text fontSize="sm" color="fg.muted" mt={4} role="status">Showing {reviews.length} of {total} reviews</Text> : null}
-                {hasMore && !reviewError ? <Button mt={4} variant="outline" onClick={loadMore} loading={loadingReviews} disabled={loadingReviews || submittingReview} loadingText="Loading reviews">Load more reviews</Button> : null}
+                {reviews.length ? <Text fontSize="sm" color="fg.muted" mt={4} role="status">
+                  Showing {(page - 1) * REVIEW_PAGE_SIZE + 1}{reviews.length > 1 ? `-${(page - 1) * REVIEW_PAGE_SIZE + reviews.length}` : ''} of {total} reviews
+                </Text> : null}
+                {total > REVIEW_PAGE_SIZE ? <HStack mt={4} gap={3} flexWrap="wrap">
+                  <Button variant="outline" size="sm" onClick={() => loadPage(page - 1)} disabled={page <= 1 || loadingReviews || submittingReview}>Previous reviews</Button>
+                  <Text fontSize="sm" color="fg.muted">Page {page} of {Math.ceil(total / REVIEW_PAGE_SIZE)}</Text>
+                  <Button variant="outline" size="sm" onClick={() => loadPage(page + 1)} disabled={page * REVIEW_PAGE_SIZE >= total || loadingReviews || submittingReview}>Next reviews</Button>
+                </HStack> : null}
               </Box>
 
               <Box>
